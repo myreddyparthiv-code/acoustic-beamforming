@@ -1,40 +1,55 @@
 # Acoustic Array Beamforming
 
-A pure-software project that simulates a microphone array, then uses
-delay-and-sum beamforming to focus on one sound direction and weaken others.
-It also adds a transmit-side extension: focused-ultrasound steering through a
-model skull, with a live GUI that reports the focus.
+This project simulates a microphone array and uses delay-and-sum beamforming
+to focus on one direction and weaken sound from others. It also extends the
+same idea to transmit focusing: focused ultrasound aimed through a model skull,
+with a live window that reports the focus.
 
-## Setup (Windows)
+The main code is **MATLAB**, in [`matlab/`](matlab). An earlier Python version
+is kept in [`python/`](python) for a possible later port.
 
-Double-click `setup_env.cmd`, or run these commands:
+## Setup (MATLAB R2026a)
 
-```
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-```
+1. Open MATLAB and change to the `matlab/` folder.
+2. Run `setup_project`. It adds `functions/` to MATLAB's path and lists which
+   of the toolboxes below are installed.
+
+| Toolbox | Needed for |
+|---|---|
+| Signal Processing | Mic-array part (optional; the core code uses plain `fft`) |
+| Deep Learning | 3D cGAN (planned) |
+| Medical Imaging, Image Processing | Reading CT scans and building skull models (planned) |
+| Parallel Computing | GPU training and GPU k-Wave (planned) |
+| k-Wave 1.4.1 + C++/CUDA binaries | Full-wave ultrasound simulation (planned) |
 
 ## Scripts
 
 | File | What it does |
 |---|---|
-| `verify_bf.py` | Simulates a 4-mic array with a target at 30° and an interferer at −40°, then runs delay-and-sum. Prints the SNR before and after, and plots the beam pattern. |
-| `final_bf.py` | A fuller analysis figure: target and interferer energy against steering angle, plus the theoretical array response. Saves `beam_analysis.png`. |
-| `diag_bf.py` | A sign-convention check. It shows which delay sign makes the beam point at +θ rather than −θ. |
-| `focused_ultrasound_nav.py` | Focused-ultrasound navigation. It runs as an interactive window: drag the transducer and target sliders, and the 2D pressure field is recomputed. The panel shows the peak intracranial pressure, the −6 dB focal size, the focal point and the targeting error, with skull phase correction on or off. `--save` writes two PNGs instead of opening the window. |
+| `verify_bf.m` | Simulates a 4-mic array with a target at +30° and an interferer at −40°. Prints the SNR before and after beamforming, the noise-only gain against the 10·log₁₀(M) rule, and where each source is found. Saves `figures/verify_bf.png`. |
+| `beam_analysis.m` | Runs three report experiments: the theoretical beam pattern, SNR gain against mic count, and grating lobes from wide spacing. Saves `figures/beam_analysis.png`. |
+| `sign_check.m` | Shows that a sign mismatch between simulator and beamformer makes the beam point at −θ instead of +θ. |
+| `focused_ultrasound_nav.m` | Opens a live window with sliders for transducer angle, transducer distance and target position. It reports the peak intracranial pressure, the −6 dB focal size, the focal point, the target error and the update rate, with skull phase correction switchable. `focused_ultrasound_nav('save')` writes PNGs instead of opening the window. |
+| `functions/` | Helper functions: `simulate_array`, `delay_and_sum`, `band_energy`, `snr_db`, `fft_freqs`, and `fus_setup`, `fus_simulate`, `fus_metrics` for the ultrasound part. |
+
+## Roadmap
+
+1. Replace the 2D point-source model in `fus_simulate` with **k-Wave** runs on
+   CT-based skulls. These become the training data.
+2. Train a **3D cGAN** in the Deep Learning Toolbox to predict the field quickly.
+3. Show it live in **3D Slicer** through the **MatlabBridge** extension.
 
 ## Key ideas
 
 - **Delay:** τ = x·sin θ / c. Fractional delays are applied as phase shifts in the frequency domain.
-- **Spacing rule:** d ≤ λ/2. Wider spacing causes grating lobes (false beams).
-- **Expected gain:** about 10·log10(N) dB against uncorrelated noise, which is about 6 dB for 4 mics.
-- **Transmit focusing (ultrasound):** each element is phased so that its wave arrives at the target in step with the others. The uneven skull adds a phase error to each element, which shifts and blurs the focus. Skull correction subtracts that error.
+- **Spacing:** d ≤ λ/2. Wider spacing causes grating lobes.
+- **Noise gain:** about 10·log₁₀(M) dB against uncorrelated noise.
+- **Transmit focusing:** each element is phased so its wave arrives at the target in step with the others. An uneven skull adds a phase error to each element, which shifts and blurs the focus.
 
 ## Limitations
 
-The ultrasound part is a 2D model. It uses point sources and straight-ray skull
-correction, not a full-wave solver such as k-Wave.
+The ultrasound model is 2D. It uses point sources and a straight-ray skull
+model, not a full-wave solver.
 
 ## AI disclosure
 
