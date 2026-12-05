@@ -6,14 +6,14 @@
 %
 %   1) Calibration    pressure at the bowl's natural focus equals p_free
 %   2) Focal spot     size along and across the beam matches O'Neil's solution for a bowl
-%   3) Skull rays     bone crossed by a ray matches the phantom's known thickness
+%   3) Skull rays     bone crossed by a ray matches the skull meshes, and a brute-force count
 %   4) Focusing law   with the firing delays, every wave reaches the target at the same instant
 %   5) Correction     the corrected focus is on target, at the predicted pressure
 %   6) Superposition  p = E*w, stored in single precision, equals the direct sum (the live Slicer link uses this)
 %   7) Clock          rounding the delays to a 2 MHz clock costs what the sinc rule says
 %
 % Run: open this file in MATLAB and press Run (or type  verify_fus3d  in the
-% matlab/ folder). Takes about 15 seconds, most of it saving the figure. No toolboxes needed.
+% matlab/ folder). Takes about a minute. No toolboxes needed.
 % Also saves figures/verify_fus3d.png (model vs O'Neil).
 
 here = fileparts(mfilename('fullpath'));
@@ -22,12 +22,12 @@ figdir = fullfile(here, '..', 'figures');
 if ~exist(figdir, 'dir'), mkdir(figdir); end
 
 S = fus3d_setup(dx=2e-3);                    % a 2 mm grid is plenty: the checks use exact points, not the grid
-T = fus3d_pose(20, 35, 0.095);               % same transducer position as focused_ultrasound_3d.m
+T = fus3d_pose(S.pose0(1), S.pose0(2), S.pose0(3));   % same transducer position as focused_ultrasound_3d.m
 apex = T(1:3,4).';                           % centre of the bowl (m). The .' turns a column into a row
 u    = T(1:3,3).';                           % the direction the bowl points (unit vector)
 v    = T(1:3,1).';                           % one direction across the beam
 gf   = apex + S.roc*u;                       % geometric focus: one radius of curvature in front of the bowl
-target = [0.010 0.010 0.015];                % the off-centre target used in the demo (m)
+target = S.target0;                          % the off-centre target used in the demo (m)
 ok = false(1, 0);                            % one true/false per check, filled in as we go
 
 %% 1) Calibration: no skull, aim at the geometric focus
@@ -51,7 +51,7 @@ ok(end+1) = report('1 Calibration', abs(p_gf/S.p_free - 1) < 1e-9 && max(info.de
 % shallow bowl - ours is deep (F-number 0.83), so expect a few percent there.
 a = S.aperture/2;   R = S.roc;
 h = R - sqrt(R^2 - a^2);                             % depth of the bowl (m)
-z = (0.060:0.00005:0.140)';                          % along the beam, measured from the bowl (m)
+z = R * (0.6:0.0005:1.4)';                           % along the beam, measured from the bowl (m): 60 % to 140 % of R
 x = (-0.010:0.00002:0.010)';                         % across the beam, through the focus (m)
 B = sqrt((z - h).^2 + a^2);
 oneil_ax = abs(2 ./ (1 - z/R) .* sin(S.k*(B - z)/2));
@@ -89,19 +89,25 @@ title(ax, 'B  Across the beam');  ax.TitleHorizontalAlignment = 'left';
 exportgraphics(fig, fullfile(figdir, 'verify_fus3d.png'), 'Resolution', 200);
 
 %% 3) Bone crossed by a ray
-% (a) A ray aimed at the head centre crosses the skull at right angles, so
-%     the bone on it is exactly the phantom's thickness in that direction.
-dirs = [1 0 0; 0 1 0; 0 0 1; -1 0 0; 0 -1 0; 1 1 0; 1 0 1; 0.3 -0.8 0.5; -0.6 0.2 -0.7];
-dirs = dirs ./ sqrt(sum(dirs.^2, 2));                % make every row a unit vector
+% (a) Against the original skull meshes. build_head_model.m worked out the
+%     bone on nine lines (from 20 cm outside to the head centre) directly
+%     from the mesh triangles and stored the answers in head_model.mat. The
+%     model works from 1 mm cubes instead, so a small difference is expected.
+%     Pass mark: 0.3 mm. That much bone shifts the phase by 17 degrees at
+%     500 kHz, just under the 18 degrees (a twentieth of a cycle) that is a
+%     common limit for "does not hurt the focus".
+H = load(fullfile(here, 'data', 'head_model.mat'), 'check_dirs', 'check_bone_mm');
+dirs  = H.check_dirs;
+exact = H.check_bone_mm / 1e3;                       % mm -> m
 Sr = S;   Sr.el_local = 0.2*dirs;   Sr.n_el = size(dirs, 1);   % nine pretend elements, 20 cm from the centre
 [~, i_r] = fus3d_simulate(Sr, eye(4), [0 0 0], false, volume=false);
-exact = S.R_head - S.skull_inner(dirs(:,1), dirs(:,2), dirs(:,3));
-ok(end+1) = report('3a Radial rays', max(abs(i_r.bone - exact)) < 1e-9, ...
-    'largest difference %.1e mm over 9 directions (thickness there: %.1f to %.1f mm)', ...
-    max(abs(i_r.bone - exact))*1e3, min(exact)*1e3, max(exact)*1e3);
+ok(end+1) = report('3a Rays vs mesh', max(abs(i_r.bone - exact)) < 3e-4, ...
+    'largest difference %.2f mm, typical (rms) %.2f mm over 9 directions (bone there: %.1f to %.1f mm in the mesh)', ...
+    max(abs(i_r.bone - exact))*1e3, rms(i_r.bone - exact)*1e3, min(exact)*1e3, max(exact)*1e3);
 
 % (b) The real rays (element -> target) cross at an angle. Brute force: put
-%     200 001 points along the ray and count how many fall inside bone.
+%     200 001 points along the ray and count how many fall inside bone
+%     (bone fraction above one half, the same rule the model uses).
 [~, i_off] = fus3d_simulate(S, T, target, false, volume=false);
 pick  = round(linspace(1, S.n_el, 8));               % eight elements spread over the bowl
 brute = zeros(numel(pick), 1);
@@ -109,7 +115,7 @@ s = linspace(0, 1, 200001)';
 for i = 1:numel(pick)
     e   = i_off.el(pick(i), :);
     pts = e + s.*(target - e);                       % points from the element to the target
-    brute(i) = mean(fus3d_region(S, pts) == 1) * norm(target - e);   % fraction of the ray in bone x its length
+    brute(i) = mean(S.bone_frac(pts) > 0.5) * norm(target - e);      % fraction of the ray in bone x its length
 end
 ok(end+1) = report('3b Oblique rays', max(abs(i_off.bone(pick) - brute)) < 2e-5, ...
     'largest difference %.4f mm over 8 elements (bone crossed: %.2f to %.2f mm)', ...

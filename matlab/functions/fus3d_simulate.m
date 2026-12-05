@@ -79,18 +79,17 @@ end
 
 function L = bone_length(S, el, target)
 % Metres of bone on the straight line from each element to the target.
-% Walk along each ray in small steps and measure how "deep in bone" each
-% sample is: positive inside the bone layer, negative outside. Where the sign
+% Walk along each ray in small steps (about 0.25 mm) and measure how "deep in
+% bone" each sample is: positive inside bone, negative outside. Where the sign
 % flips we interpolate, so the length is not rounded to whole steps
 % (0.5 mm of bone already shifts the phase by about 28 degrees at 500 kHz).
-ns = 400;
+% A ray may enter and leave bone more than once; every stretch is counted.
+ns = 600;
 s  = linspace(0, 1, ns)';                               % ns x 1 fractions along the ray
 px = el(:,1).' + s .* (target(1) - el(:,1).');          % ns x N sample points
 py = el(:,2).' + s .* (target(2) - el(:,2).');
 pz = el(:,3).' + s .* (target(3) - el(:,3).');
-r  = sqrt(px.^2 + py.^2 + pz.^2);
-rr = max(r, eps);
-depth = min(S.R_head - r, r - S.skull_inner(px./rr, py./rr, pz./rr));   % > 0 only between the two surfaces
+depth = double(S.bone_frac(px, py, pz)) - 0.5;          % bone fraction minus one half: > 0 inside bone, < 0 outside
 
 a = depth(1:end-1, :);   b = depth(2:end, :);           % the two ends of every step
 frac = double(a > 0 & b > 0) ...                        % step completely inside bone

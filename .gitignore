@@ -11,3 +11,6 @@ slicer/data/
 slicer/live/
 # Test helpers with one laptop's paths written into them (see dev-tools/README.txt)
 dev-tools/
+# Skull meshes downloaded by matlab/build_head_model.m (13 MB) and its check pictures
+matlab/data/skull-stl/
+matlab/data/head_model_*.png

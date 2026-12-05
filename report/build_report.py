@@ -196,14 +196,14 @@ def build():
           "shift per element. Because the model is linear, the field for any pose and target is a single "
           "matrix product, fast enough for live display.")
     body(doc, "Build and validate a 3D transmit beamforming model of a 256-element array focused through a "
-              "skull phantom. Result: the model matches O'Neil's solution for a focused bowl and passes "
-              "10 of 10 checks. Skull correction cuts the targeting error from 2.86 mm to 0.29 mm and raises "
-              "the peak pressure from 0.44 to 0.61 MPa.", lead="Aim 1.")
+              "skull of real shape. Result: the model matches O'Neil's solution for a focused bowl and passes "
+              "10 of 10 checks. Skull correction cuts the targeting error from 1.05 mm to 0.25 mm and raises "
+              "the peak pressure from 0.47 to 0.60 MPa.", lead="Aim 1.")
     body(doc, "Describe the same systems in the z-plane. Result: array nulls are zeros on the unit circle, "
               "grating lobes are the visible arc wrapping past one turn, and rounding the firing delays to a "
               "clock of rate fs leaves sinc(f0/fs) of the focal pressure, which the 3D model confirms within "
-              "two percentage points.", lead="Aim 2.")
-    body(doc, "Show the field in 3D Slicer while MATLAB recomputes it. Result: about 10 updates per second "
+              "one percentage point for clocks of 1.5 MHz and faster.", lead="Aim 2.")
+    body(doc, "Show the field in 3D Slicer while MATLAB recomputes it. Result: about 13 updates per second "
               "on a laptop, with sliders for the transducer pose, a draggable target and a switch for skull "
               "correction.", lead="Aim 3.")
     body(doc, "The project gives an open, checked teaching model that links pole-zero analysis to a real "
@@ -240,7 +240,7 @@ def build():
     h1(doc, "3. INNOVATION")
     for lead, text in [
         ("Superposition as the speed-up.", "The pressure grid is fixed to the transducer, so the contribution "
-         "of each element to each grid point never changes. It is stored once as a matrix E (117,450 points by "
+         "of each element to each grid point never changes. It is stored once as a matrix E (153,900 points by "
          "256 elements) and every update is p = E w. No network and no training data are needed."),
         ("One model, checked against known answers.", "The script verify_fus3d.m compares the code with results "
          "known in advance and prints PASS or FAIL, so a later change that breaks the physics is caught."),
@@ -259,10 +259,12 @@ def build():
            "field and focus metrics. The z-plane script (orange, Aim 2) analyses the same delays and filters. "
            "3D Slicer (green, Aim 3) displays the field and sends back new poses and targets.")
     h2(doc, "4.1 Model, parameters and rigor")
-    body(doc, "The transducer is a spherical bowl with a 100 mm radius of curvature and a 120 mm aperture, "
+    body(doc, "The transducer is a spherical bowl with a 150 mm radius of curvature and a 180 mm aperture, "
               "carrying 256 point-source elements driven at 500 kHz (wavelength 3 mm). The elements lie on a "
-              "sunflower spiral. The head is a 70 mm sphere with one bone layer 2 to 10 mm thick. Bone values "
-              "are the cortical-bone numbers of the benchmark [1]: 2800 m/s, 1850 kg/m^3 and 4 dB/cm. For each "
+              "sunflower spiral. The head is the skull of the transcranial benchmark [1]: its inner and outer "
+              "bone surfaces, published as meshes, were turned into a grid of 1 mm cubes that stores the bone "
+              "fraction of each cube. The bone is 5 to 9 mm thick where the beam crosses it and is filled with "
+              "one material, the benchmark's cortical bone: 2800 m/s, 1850 kg/m^3 and 4 dB/cm. For each "
               "element the code traces a straight ray to the target, measures the bone it crosses, and converts "
               "that to a time shift and an amplitude loss.", lead="Model.")
     body(doc, "The array is scaled to give 1 MPa at its geometric focus in water, as a tank calibration would. "
@@ -270,43 +272,45 @@ def build():
               "for a real device.", lead="Calibration.")
     body(doc, "All code is in the project repository. The three analysis scripts were re-run from a fresh "
               "MATLAB session and gave the numbers reported here. MATLAB's code analyzer reports no messages "
-              "for the 12 new files.", lead="Rigor and reproducibility.")
+              "for the 13 new MATLAB files.", lead="Rigor and reproducibility.")
 
     h2(doc, "4.2 Aim 1: 3D delay-and-sum model and skull correction")
     body(doc, "Before the skull results can be trusted, the model without a skull has to reproduce a field "
               "whose answer is known.", lead="Rationale.")
     body(doc, "With all delays zero, the 256-element model was compared with O'Neil's solution for a "
-              "continuous bowl of the same shape (Fig. 2). The -6 dB focal length is 18.02 mm in both. The peak "
-              "sits 0.60 mm before the geometric focus in both. The lateral width is 3.45 mm against 3.53 mm "
-              "from the shallow-bowl approximation. Other checks compare ray-traced bone lengths with a "
-              "brute-force count (largest difference 0.0002 mm), confirm that all 256 waves arrive together "
-              "under the focusing law, and confirm that the fast matrix product agrees with the direct sum "
-              "to 3 parts in 10 million.", lead="Exp. 1a, Validation.")
+              "continuous bowl of the same shape (Fig. 2). The -6 dB focal length is 18.06 mm in both. The peak "
+              "sits 0.37 mm before the geometric focus in both. The lateral width is 3.45 mm against 3.53 mm "
+              "from the shallow-bowl approximation. The bone the model finds on nine test lines was compared "
+              "with the bone measured directly on the skull meshes: the difference is 0.11 mm on average (rms) "
+              "and 0.27 mm at worst, which is 15 degrees of phase and the cost of using 1 mm cubes. Other "
+              "checks compare ray-traced bone lengths with a brute-force count (largest difference 0.006 mm), "
+              "confirm that all 256 waves arrive together under the focusing law, and confirm that the fast "
+              "matrix product agrees with the direct sum to 6 parts in 10 million.", lead="Exp. 1a, Validation.")
     figure(doc, FIG / "verify_fus3d.png", "Figure 2. Validation without a skull.",
            "(A) Pressure along the beam axis and (B) across the beam at the focus. Grey: O'Neil's solution for a "
            "continuous bowl [7]. Blue: the 256-element model. Both are normalised to their peak.", width=6.0)
-    body(doc, "The transducer was placed at azimuth 20 degrees, elevation 35 degrees and 95 mm from the head "
+    body(doc, "The transducer was placed at azimuth 20 degrees, elevation 35 degrees and 145 mm from the head "
               "centre, aimed at a target 10, 10 and 15 mm off centre. Three cases were run on a 1 mm grid: no "
               "skull, skull with the plain focusing law, and skull with each element's time shift added to "
               "its delay (Fig. 3, Table 1).", lead="Exp. 1b, Skull aberration and correction.")
-    figure(doc, FIG / "fus3d_field.png", "Figure 3. Pressure field through the skull phantom.",
+    figure(doc, FIG / "fus3d_field.png", "Figure 3. Pressure field through the skull.",
            "(A) Plain focusing law. (B) With skull correction. Columns are three slices through the target and a "
            "3D view of the 256 elements. Colour is pressure in dB relative to the corrected peak. The cross "
            "marks the target and the star the actual focus. White lines are the bone surfaces.")
     para(doc, "Table 1. Focus metrics for the three cases (1 mm grid).", size=9.5, bold=True, before=2, after=1)
     table(doc, [
         ["Case", "Peak (MPa)", "Target error (mm)", "-6 dB focus (mm)", "Focal volume (mm^3)", "Isppa (W/cm^2)", "MI"],
-        ["No skull", "1.27", "0.29", "2.8 x 2.8 x 11.4", "45.9", "53.4", "1.79"],
-        ["Skull, no correction", "0.44", "2.86", "3.5 x 3.7 x 12.6", "86.4", "6.5", "0.63"],
-        ["Skull, corrected", "0.61", "0.29", "2.7 x 2.8 x 11.4", "45.2", "12.6", "0.87"],
+        ["No skull", "1.17", "0.25", "3.0 x 3.0 x 13.4", "62.7", "45.3", "1.65"],
+        ["Skull, no correction", "0.47", "1.05", "3.2 x 3.4 x 13.8", "77.1", "7.3", "0.66"],
+        ["Skull, corrected", "0.60", "0.25", "3.0 x 3.0 x 13.4", "63.0", "12.1", "0.85"],
     ], [1.6, 0.8, 1.1, 1.3, 1.1, 1.0, 0.6])
-    body(doc, "The uneven bone spreads the element phases over 323 degrees. Left alone, this moves the focus "
-              "2.86 mm, nearly doubles its volume and cuts the peak to 0.44 MPa. Correction restores the "
-              "position and size and raises the peak to 0.61 MPa, which equals the sum of the element "
-              "amplitudes, so no timing change could do better. The remaining gap to 1.27 MPa is energy "
-              "reflected or absorbed by bone. A regular grid of elements at the same 7 mm spacing gives "
-              "grating lobes only 7.3 dB below the focus. The spiral keeps everything more than 10 mm from "
-              "the focus below -20.9 dB.", lead="Analysis and outcome.")
+    body(doc, "The uneven bone spreads the element phases over 271 degrees. Left alone, this moves the focus "
+              "1.05 mm, enlarges its volume by about a fifth and cuts the peak to 0.47 MPa. Correction restores "
+              "the position and size and raises the peak to 0.60 MPa, which equals the sum of the element "
+              "amplitudes, so no timing change could do better. The remaining gap to 1.17 MPa is energy "
+              "reflected or absorbed by bone. A regular grid of elements at the same 10 mm spacing gives "
+              "grating lobes only 4.9 dB below the focus. The spiral keeps everything more than 10 mm from "
+              "the focus below -19.6 dB.", lead="Analysis and outcome.")
 
     para(doc, "Box 1. Core equations of the model.", size=9.5, bold=True, before=2, after=1)
     eq = doc.add_table(rows=5, cols=2); eq.style = "Table Grid"
@@ -344,26 +348,28 @@ def build():
               "phase at 500 kHz, so every channel of a beamformer must use the same filter. On a noisy test "
               "burst the signal-to-noise ratio rose from -8.5 dB to 11.1 dB (IIR) and 12.4 dB (FIR).",
          lead="Exp. 2b, Filters.")
-    body(doc, "Hardware can only wait whole clock ticks. Rounding the 256 delays in the 3D model left 0.657, "
-              "0.897 and 0.996 of the exact focal pressure at 1, 2 and 10 MHz clocks. The rule sinc(f0/fs) "
-              "predicts 0.637, 0.900 and 0.996. A clock of 10 MHz, twenty times the carrier, is enough.",
+    body(doc, "Hardware can only wait whole clock ticks. Rounding the 256 delays in the 3D model left 0.601, "
+              "0.900 and 0.996 of the exact focal pressure at 1, 2 and 10 MHz clocks. The rule sinc(f0/fs) "
+              "predicts 0.637, 0.900 and 0.996. The rule assumes rounding errors spread evenly, which is "
+              "poorest at 1 MHz with only two ticks per cycle. A clock of 10 MHz, twenty times the carrier, "
+              "is enough.",
          lead="Exp. 2c, Delay rounding.")
 
     h2(doc, "4.4 Aim 3: Live guidance in 3D Slicer")
     body(doc, "A prediction is only useful during positioning if it follows the operator's hand.", lead="Rationale.")
-    body(doc, "MATLAB writes the head phantom and pressure fields as NRRD volumes, and a short Python script "
-              "builds the scene in 3D Slicer: slice views, the skull surface, the elements coloured by firing "
+    body(doc, "MATLAB writes the head and pressure fields as NRRD volumes, and a short Python script "
+              "builds the scene in 3D Slicer: slice views, the skull and brain surfaces, the elements coloured by firing "
               "delay, and the -6 dB focal spot. In the live demo Slicer writes a small request file with the "
-              "pose, target and correction setting. MATLAB answers with a pressure grid of 45 x 45 x 58 points "
+              "pose, target and correction setting. MATLAB answers with a pressure grid of 45 x 45 x 76 points "
               "and the metrics (Fig. 5). Slicer asks one question at a time, so the two programs cannot get "
               "out of step.", lead="Exp. 3a, The link.")
     figure(doc, FIG / "slicer_live.png", "Figure 5. Live view in 3D Slicer.",
-           "Three slice views through the focus and a 3D view of the skull and the 256 elements, coloured by "
-           "firing delay. The panel on the right holds the pose sliders, the correction switch and the numbers "
+           "Three slice views through the focus and a 3D view of the skull (with a window cut into the drawing), "
+           "the brain and the 256 elements, coloured by firing delay. The panel on the right holds the pose sliders, the correction switch and the numbers "
            "MATLAB returns.", width=6.3)
-    body(doc, "While a slider was dragged, Slicer displayed 58 new fields in 5.6 s, about 10 per second. "
-              "MATLAB needs 55 to 120 ms per answer. Switching correction off in the live view reproduces "
-              "Table 1: 0.44 MPa and 2.9 mm of error. Both launchers were also tested from a folder whose "
+    body(doc, "While a slider was dragged, Slicer displayed 69 new fields in 5.4 s, about 13 per second. "
+              "MATLAB needs 45 to 85 ms per answer. Switching correction off in the live view reproduces "
+              "Table 1: 0.47 MPa and 1.1 mm of error. Both launchers were also tested from a folder whose "
               "name contains spaces, and MATLAB shuts down within 3 s of Slicer closing.",
          lead="Exp. 3b, Speed and behaviour.")
 
@@ -379,9 +385,9 @@ def build():
         ["Brain is lossless and has the sound speed of water",
          "Absolute pressures are too high",
          "Results reported as comparisons between cases"],
-        ["Head is a sphere with an invented thickness pattern",
-         "Numbers do not apply to any real person",
-         "Bone values taken from the benchmark [1]. A CT-based skull is the next step."],
+        ["Skull has a real shape but one uniform bone material, on 1 mm cubes",
+         "No effect of dense and spongy bone layers; bone lengths are good to about 0.3 mm",
+         "Shape and bone values taken from the benchmark [1]. Bone density from CT is the next step."],
         ["Pressure scale set by a 1 MPa calibration",
          "Isppa and MI are not device predictions",
          "Said in Section 4.1 and under Table 1"],
@@ -394,15 +400,15 @@ def build():
     table(doc, [
         ["Prediction (from hypothesis)", "Test", "Result"],
         ["P1. The model reproduces a focused bowl", "Compare with O'Neil's solution (Fig. 2)",
-         "Supported: focal length 18.02 mm in both, width 3.45 against 3.53 mm"],
-        ["P2. An uneven skull moves and weakens the focus", "Plain focusing law through the phantom",
-         "Supported: 2.86 mm error, peak falls from 1.27 to 0.44 MPa"],
+         "Supported: focal length 18.06 mm in both, width 3.45 against 3.53 mm"],
+        ["P2. An uneven skull moves and weakens the focus", "Plain focusing law through the skull",
+         "Supported: 1.05 mm error, peak falls from 1.17 to 0.47 MPa"],
         ["P3. One time shift per element restores the focus", "Add the skull time shift to each delay",
-         "Supported: 0.29 mm error, 0.61 MPa, equal to the sum of element amplitudes"],
+         "Supported: 0.25 mm error, 0.60 MPa, equal to the sum of element amplitudes"],
         ["P4. Delay rounding follows sinc(f0/fs)", "Round 256 delays at 13 clock rates",
-         "Supported within 0.02 (0.897 against 0.900 at 2 MHz)"],
+         "Supported within 0.01 from 1.5 MHz up (0.900 against 0.900 at 2 MHz); 0.04 low at 1 MHz"],
         ["P5. Superposition is fast enough for live display", "Time updates while dragging a slider",
-         "Supported: about 10 updates per second"],
+         "Supported: about 13 updates per second"],
     ], [2.5, 2.3, 2.7], header_fill="A0522D", band_fill="FBF1E8")
 
     # ---- 5
@@ -415,7 +421,7 @@ def build():
     body(doc, "The agreement with O'Neil's solution says the free-field part is right. It says nothing about "
               "the skull part, which has no analytic answer to check against. The benchmark [1] and the "
               "measurements in [3] suggest that even full-wave solvers disagree with experiment by 15% in "
-              "pressure and a few millimetres in position, so the 0.29 mm error reported here is the error "
+              "pressure and a few millimetres in position, so the 0.25 mm error reported here is the error "
               "of the model against itself and should not be read as an achievable accuracy.",
          lead="How far to trust it.")
     body(doc, "The z-plane work gave rules that held up in simulation. Zeros predict nulls. The visible arc "
@@ -427,7 +433,7 @@ def build():
               "a second. A neural network trained on such a solver [4] can, but needs a large training set "
               "and hides the physics. The linear model was chosen because every number it gives can be "
               "traced to a delay or a path length.", lead="Alternatives considered.")
-    body(doc, "The natural next steps are a skull taken from CT, k-Wave runs to measure how wrong the "
+    body(doc, "The natural next steps are bone density taken from CT, k-Wave runs to measure how wrong the "
               "phase-screen model is, and then a faster stand-in for k-Wave sent through the same Slicer "
               "link. None of these is implemented.", lead="Next steps.")
     body(doc, "Code, figures and this report's build script are in the repository "

@@ -1,5 +1,5 @@
 %% FOCUSED_ULTRASOUND_3D  3D transcranial focused-ultrasound (TFUS) beamforming demo.
-% Aims a 256-element bowl array through the skull phantom at a target, with
+% Aims a 256-element bowl array through a real skull shape at a target, with
 % and without skull correction, and writes:
 %   figures/fus3d_field.png      slices and a 3D view of both cases
 %   figures/fus3d_profiles.png   pressure along (z) and across the beam, firing delays, skull phase error
@@ -7,7 +7,7 @@
 %   figures/fus3d_results.csv    the numbers, as a table for the report
 %   slicer/data/                 volumes + scene.json for 3D Slicer (see slicer/README.md)
 %
-% Run: open this file in MATLAB and press Run (about half a minute on a 1 mm grid).
+% Run: open this file in MATLAB and press Run (about a minute on a 1 mm grid).
 % Physics lives in functions/fus3d_*.m.
 
 here = fileparts(mfilename('fullpath'));
@@ -18,12 +18,13 @@ if ~exist(figdir, 'dir'),  mkdir(figdir);  end
 if ~exist(datadir, 'dir'), mkdir(datadir); end
 
 %% Settings you can change
-az = 20;  el = 35;  dist = 0.095;          % where the transducer sits: angles (deg) and distance (m)
-target = [0.010 0.010 0.015];              % planned focus [x y z] (m)
-dx     = 1e-3;                             % grid spacing (m); 2e-3 runs about 8x faster
+dx = 1e-3;                                 % grid spacing (m); 2e-3 runs about 8x faster
+S  = fus3d_setup(dx=dx);
+az = S.pose0(1);  el = S.pose0(2);  dist = S.pose0(3);   % where the transducer sits: angles (deg) and distance (m)
+target = S.target0;                        % planned focus [x y z] (m)
+% (the defaults live in functions/fus3d_setup.m; to try something else, write e.g.  az = 60;  here)
 
 %% 1) Simulate three cases: no skull, skull without correction, skull with correction
-S = fus3d_setup(dx=dx);
 T = fus3d_pose(az, el, dist);
 tic
 [~,     i_free] = fus3d_simulate(S, T, target, false, skull=false, volume=false);
@@ -61,13 +62,13 @@ for r = 1:2
     dB = 20*log10(P / ref);                % NaN outside the brain stays NaN
     % P is indexed (ix,iy,iz); imagesc wants rows = vertical axis, so each slice is transposed (.')
     ax = nexttile(tl);
-    show_slice(ax, S.gx, S.gy, dB(:,:,iz).', S.skull(:,:,iz).', target([1 2]), m.focus([1 2]), 'x (mm)', 'y (mm)');
+    show_slice(ax, S.gx, S.gy, dB(:,:,iz).', S.bone_grid(:,:,iz).', target([1 2]), m.focus([1 2]), 'x (mm)', 'y (mm)');
     title(ax, sprintf('%s:  x-y slice', name));  ax.TitleHorizontalAlignment = 'left';
     ax = nexttile(tl);
-    show_slice(ax, S.gx, S.gz, squeeze(dB(:,iy,:)).', squeeze(S.skull(:,iy,:)).', target([1 3]), m.focus([1 3]), 'x (mm)', 'z (mm)');
+    show_slice(ax, S.gx, S.gz, squeeze(dB(:,iy,:)).', squeeze(S.bone_grid(:,iy,:)).', target([1 3]), m.focus([1 3]), 'x (mm)', 'z (mm)');
     title(ax, 'x-z slice');
     ax = nexttile(tl);
-    show_slice(ax, S.gy, S.gz, squeeze(dB(ix,:,:)).', squeeze(S.skull(ix,:,:)).', target([2 3]), m.focus([2 3]), 'y (mm)', 'z (mm)');
+    show_slice(ax, S.gy, S.gz, squeeze(dB(ix,:,:)).', squeeze(S.bone_grid(ix,:,:)).', target([2 3]), m.focus([2 3]), 'y (mm)', 'z (mm)');
     title(ax, 'y-z slice');
     cb = colorbar(ax);  cb.Label.String = 'dB re. corrected peak';
     ax = nexttile(tl);
@@ -82,7 +83,7 @@ apex = T(1:3,4).';
 u  = (target - apex) / norm(target - apex);          % beam direction: bowl apex -> planned target
 v  = T(1:3,1).';   v = v - (v*u.')*u;   v = v/norm(v);   % a direction across the beam
 v2 = cross(u, v);                                     % the other direction across the beam
-z  = (0.020:0.0002:0.150)';                           % distance from the apex along the beam (m)
+z  = (0.030:0.0002:0.240)';                           % distance from the apex along the beam (m)
 x  = (-0.020:0.0001:0.020)';                          % distance across the beam, through the target (m)
 z_pts = apex + z.*u;      x_pts = target + x.*v;
 z_reg = fus3d_region(S, z_pts);   x_reg = fus3d_region(S, x_pts);
@@ -125,7 +126,7 @@ title(ax, 'B  Lateral profile at the target');  ax.TitleHorizontalAlignment = 'l
 
 ax = nexttile(tl);
 scatter(ax, S.el_local(:,1)*1e3, S.el_local(:,2)*1e3, 28, i_off.delays*1e6, 'filled');
-axis(ax, [-65 65 -65 65]);  axis(ax, 'square');  box(ax, 'on');  xlabel(ax, 'Element x (mm)');  ylabel(ax, 'Element y (mm)');
+axis(ax, [-97 97 -97 97]);  axis(ax, 'square');  box(ax, 'on');  xlabel(ax, 'Element x (mm)');  ylabel(ax, 'Element y (mm)');
 cb = colorbar(ax);  cb.Label.String = 'Firing delay (\mus)';
 title(ax, 'C  Focusing law: firing delays');  ax.TitleHorizontalAlignment = 'left';
 
@@ -133,14 +134,14 @@ ax = nexttile(tl);
 % A time shift t is a phase of 360*f0*t degrees. Shown relative to the average element.
 skull_deg = -360 * S.f0 * (i_on.t_skull - mean(i_on.t_skull));
 scatter(ax, S.el_local(:,1)*1e3, S.el_local(:,2)*1e3, 28, skull_deg, 'filled');
-axis(ax, [-65 65 -65 65]);  axis(ax, 'square');  box(ax, 'on');  xlabel(ax, 'Element x (mm)');  ylabel(ax, 'Element y (mm)');
+axis(ax, [-97 97 -97 97]);  axis(ax, 'square');  box(ax, 'on');  xlabel(ax, 'Element x (mm)');  ylabel(ax, 'Element y (mm)');
 cb = colorbar(ax);  cb.Label.String = 'Phase error from skull (deg)';
 title(ax, 'D  What the skull does to each element');  ax.TitleHorizontalAlignment = 'left';
 exportgraphics(fig, fullfile(figdir, 'fus3d_profiles.png'), 'Resolution', 200);
 fprintf('Saved figures/fus3d_profiles.png\n');
 
 %% 4) Figure: why the elements sit on a spiral (no skull, same target)
-% The elements are about 7 mm apart, more than 2 wavelengths. On a regular
+% The elements are about 10 mm apart, more than 3 wavelengths. On a regular
 % grid that spacing gives grating lobes, exactly like mics spaced wider than
 % lambda/2. A spiral has no repeating spacing, so the lobes cannot build up.
 Sg = fus3d_setup(dx=4e-3, layout="grid");            % only the element layout matters here, so a coarse grid is fine
@@ -181,9 +182,18 @@ fprintf('Highest lobe more than 10 mm from the focus: spiral %.1f dB, grid %.1f 
 
 %% 5) Export for 3D Slicer (millimetres and kPa)
 origin = [S.gx(1), S.gy(1), S.gz(1)] * 1e3;          % position of voxel (1,1,1)
-ct = zeros(S.sz, 'int16');                           % a CT-like picture of the phantom: water 0, brain 40, bone 1000
-ct(S.brain) = 40;   ct(S.skull) = 1000;
+% A CT-like picture of the head: water 0, brain 40, bone 1000. Cubes that are
+% only partly bone get a value in between, which makes the surface Slicer
+% draws at "500" smooth instead of stepped.
+ct = int16(round(1000*S.bone_grid + 40*S.brain_grid));
 write_nrrd(fullfile(datadir, 'head_ct.nrrd'), ct, origin, S.dx*1e3);
+% The brain cavity on its own (0..255), so Slicer can draw the brain as a surface.
+write_nrrd(fullfile(datadir, 'head_brain.nrrd'), uint8(round(255*S.brain_grid)), origin, S.dx*1e3);
+% The pressure is only defined inside the brain, so only the box around the
+% brain is written (that halves the file size).
+bx = find(any(S.brain, [2 3]));   by = find(any(S.brain, [1 3]));   bz = find(any(S.brain, [1 2]));
+bx = bx(1):bx(end);   by = by(1):by(end);   bz = bz(1):bz(end);       % index ranges of the brain's bounding box
+origin_p = [S.gx(bx(1)), S.gy(by(1)), S.gz(bz(1))] * 1e3;
 files = {'pressure_uncorrected_kPa.nrrd', 'pressure_corrected_kPa.nrrd'};
 vols  = {P_off, P_on};   mm = {m_off, m_on};   label = {'skull, no correction', 'skull, corrected'};
 % scene.json tells the Slicer scripts what the files are and where everything sits.
@@ -192,11 +202,12 @@ vols  = {P_off, P_on};   mm = {m_off, m_on};   label = {'skull, no correction', 
 scene = struct('units', 'mm and kPa', 'f0_kHz', S.f0/1e3, 'target_mm', target*1e3, ...
                'pose', struct('az_deg', az, 'el_deg', el, 'dist_mm', dist*1e3), ...
                'transducer_to_head', [T(1:3,1:3), T(1:3,4)*1e3; 0 0 0 1], ...
-               'elements_local_mm', S.el_local*1e3, 'head_ct', 'head_ct.nrrd', 'cases', []);
+               'elements_local_mm', S.el_local*1e3, 'head_ct', 'head_ct.nrrd', 'head_brain', 'head_brain.nrrd', ...
+               'head_source', S.head_source, 'cases', []);
 ii = {i_off, i_on};
 for c = 1:2
-    V = single(vols{c} / 1e3);   V(isnan(V)) = 0;    % kPa; outside the brain is written as 0
-    write_nrrd(fullfile(datadir, files{c}), V, origin, S.dx*1e3);
+    V = single(vols{c}(bx, by, bz) / 1e3);   V(isnan(V)) = 0;    % kPa; outside the brain is written as 0
+    write_nrrd(fullfile(datadir, files{c}), V, origin_p, S.dx*1e3);
     k = struct('name', label{c}, 'file', files{c}, 'peak_kPa', mm{c}.peak/1e3, 'focus_mm', mm{c}.focus*1e3, ...
                'error_mm', mm{c}.error_mm, 'lateral_mm', mm{c}.lateral, 'axial_mm', mm{c}.axial, ...
                'isppa_W_cm2', mm{c}.isppa, 'mi', mm{c}.mi, 'delays_us', ii{c}.delays.'*1e6);
@@ -205,13 +216,15 @@ end
 fid = fopen(fullfile(datadir, 'scene.json'), 'w');
 fprintf(fid, '%s', jsonencode(scene, PrettyPrint=true));
 fclose(fid);
-fprintf('Wrote 3 volumes and scene.json to slicer/data (open them with slicer/fus_scene.py)\n');
+fprintf('Wrote 4 volumes and scene.json to slicer/data (open them with slicer/fus_scene.py)\n');
 
 %% ---------------- plot helpers (local functions must come last in a script) ----------------
 function show_slice(ax, gu, gv, dB, skull, target2, focus2, xl, yl)
 % One slice in dB on a black background, with the skull outline and the two markers.
+% "skull" is the bone fraction (0..1) in this slice; its 0.5 contour is the bone surface.
 imagesc(ax, gu*1e3, gv*1e3, dB, 'AlphaData', ~isnan(dB));
-set(ax, 'YDir', 'normal', 'Color', 'k');  axis(ax, 'image');  axis(ax, [-80 80 -80 80]);
+set(ax, 'YDir', 'normal', 'Color', 'k');  axis(ax, 'image');
+axis(ax, [-105 105 -105 105]);            % the same 210 mm window in every panel (the jaw and neck are left out)
 colormap(ax, hot);  clim(ax, [-24 0]);
 hold(ax, 'on');
 contour(ax, gu*1e3, gv*1e3, double(skull), [0.5 0.5], 'w', 'LineWidth', 0.6);   % edges of the bone layer
@@ -222,11 +235,12 @@ xlabel(ax, xl);  ylabel(ax, yl);
 end
 
 function show_3d(ax, S, P, m, info, az)
-% Skull as a see-through ball, elements as dots, and the -6 dB focus as a red surface.
+% Skull as a see-through surface, elements as dots, and the -6 dB focus as a red surface.
 hold(ax, 'on');
-[sx, sy, sz] = sphere(48);
-R = S.R_head * 1e3;
-surf(ax, R*sx, R*sy, R*sz, 'FaceColor', [0.80 0.80 0.75], 'EdgeColor', 'none', 'FaceAlpha', 0.12);
+% Every 2nd cube is enough for a background shape and draws much faster.
+k1 = 1:2:S.sz(1);   k2 = 1:2:S.sz(2);   k3 = 1:2:S.sz(3);
+bone = isosurface(S.gx(k1)*1e3, S.gy(k2)*1e3, S.gz(k3)*1e3, permute(S.bone_grid(k1,k2,k3), [2 1 3]), 0.5);
+patch(ax, bone, 'FaceColor', [0.80 0.80 0.75], 'EdgeColor', 'none', 'FaceAlpha', 0.15);
 plot3(ax, info.el(:,1)*1e3, info.el(:,2)*1e3, info.el(:,3)*1e3, '.', 'Color', [0 0.55 0.75], 'MarkerSize', 6);
 for n = 1:12:S.n_el                                   % a few rays, to show the beam converging
     plot3(ax, [info.el(n,1) m.focus(1)]*1e3, [info.el(n,2) m.focus(2)]*1e3, [info.el(n,3) m.focus(3)]*1e3, ...
@@ -239,7 +253,7 @@ patch(ax, fv, 'FaceColor', [0.85 0.10 0.10], 'EdgeColor', 'none');
 % Green ring = planned target. A ring (not a filled marker) leaves the red focus visible inside it.
 plot3(ax, info.target(1)*1e3, info.target(2)*1e3, info.target(3)*1e3, 'o', 'Color', [0 0.7 0], 'MarkerSize', 12, 'LineWidth', 1.2);
 hold(ax, 'off');
-view(ax, az + 75, 18);  axis(ax, 'equal');  grid(ax, 'on');
+view(ax, az + 75, 18);  axis(ax, 'equal');  zlim(ax, [-110 170]);  grid(ax, 'on');
 camlight(ax);  lighting(ax, 'gouraud');
 xlabel(ax, 'x (mm)');  ylabel(ax, 'y (mm)');  zlabel(ax, 'z (mm)');
 end

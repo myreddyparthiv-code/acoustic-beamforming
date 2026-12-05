@@ -19,13 +19,19 @@ nothing to `pip install`.
 ## Saved result
 
 1. In MATLAB, run `matlab/focused_ultrasound_3d.m`. About a minute. It writes
-   `data/head_ct.nrrd`, two pressure volumes in kPa, and `data/scene.json`.
+   `data/head_ct.nrrd`, `data/head_brain.nrrd`, two pressure volumes in kPa,
+   and `data/scene.json`.
 2. Double-click `open_in_slicer.cmd`.
 
-The slice views show the phantom in grey with the corrected pressure field on
+The slice views show the head in grey with the corrected pressure field on
 top (blue is weak, red is strong, anything under 15 % of the peak is hidden).
-The 3D view has the skull, the 256 elements coloured by firing delay, and the
-−6 dB focal spot for both cases. Red is with skull correction, yellow without.
+The 3D view has the skull in bone colour, the brain in pink inside it, the 256
+elements coloured by firing delay, and the −6 dB focal spot for both cases. A
+round window is cut into the drawn skull so the brain can be seen. That cut is
+only in the picture: MATLAB's model still uses the whole skull. The three
+numbers at the top of `fus_scene.py` (`SKULL_OPACITY`, `BRAIN_OPACITY`,
+`SKULL_WINDOW_MM`) change how solid the two surfaces look and how big the
+window is. Red is with skull correction, yellow without.
 The green cross is the planned target. A ring sitting on the cross means the
 focus is on target.
 
@@ -43,6 +49,7 @@ for MATLAB" until then.
   head, and distance from the head centre.
 - Drag the green target in any view. The slice views follow it.
 - Untick "Skull correction" to see the focus drift off target and weaken.
+- "Show skull" and "Show brain" hide or show the two surfaces in the 3D view.
 - "Save a screenshot" writes `figures/slicer_live.png` for the report.
 
 Closing 3D Slicer stops MATLAB too, and the black window goes away about

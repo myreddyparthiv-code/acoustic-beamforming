@@ -2,9 +2,11 @@
 fus_scene.py  -  show the MATLAB focused-ultrasound results inside 3D Slicer.
 
 What you get:
-  * slice views: the head phantom in grey with the pressure field drawn over it in colour
-  * 3D view: a see-through skull, the 256 transducer elements (coloured by their
-    firing delay), and the -6 dB focal spot with and without skull correction
+  * slice views: the head (a real skull shape) in grey with the pressure field drawn over it in colour
+  * 3D view: the skull (bone colour) with a window cut into its upper near side, the
+    brain (pink, see-through) inside it, the 256 transducer elements (coloured
+    by their firing delay), and the -6 dB focal spot with and without skull
+    correction
   * points: green = planned target, red = corrected focus, yellow = uncorrected focus
 
 How to run:
@@ -35,6 +37,13 @@ GREEN = (0.1, 0.9, 0.2)
 RED = (1.0, 0.15, 0.1)
 YELLOW = (1.0, 0.85, 0.1)
 BONE = (0.9, 0.87, 0.78)
+BRAIN = (0.88, 0.45, 0.45)
+
+# How solid the two head surfaces look in the 3D view: 0 = invisible, 1 = solid.
+# The brain stays see-through on purpose, so the focus inside it is not hidden.
+SKULL_OPACITY = 1.0
+BRAIN_OPACITY = 0.45
+SKULL_WINDOW_MM = 45.0     # the skull is cut off this far from the head centre: a bigger number makes a smaller window
 
 HIDE_BELOW = 0.15          # pressure below 15 % of the reference peak is not drawn, so the anatomy stays visible
 
@@ -70,7 +79,7 @@ def surface_from_volume(volume_node, level, smooth=False):
     mover.SetInputConnection(tracer.GetOutputPort())  # VTK filters are chained output -> input like this
     last = mover
 
-    if smooth:                                        # a blocky 0/1000 "CT" gives a staircase surface; this rounds it off
+    if smooth:                                        # rounds off small steps left by the 1 mm grid
         smoother = vtk.vtkWindowedSincPolyDataFilter()
         smoother.SetInputConnection(last.GetOutputPort())
         smoother.SetNumberOfIterations(30)
@@ -121,16 +130,66 @@ def add_point(name, position_mm, color, glyph="Circle2D", size_mm=4.0, label=Fal
     return node
 
 
-def show_head(ct_path):
-    """Load the phantom and draw its bone as a see-through surface. Returns (volume, skull model)."""
+def view_directions(apex_mm):
+    """Two unit vectors that depend on where the transducer sits (apex_mm).
+
+    eye: from the head centre toward the 3D camera, which looks from the side
+         of the transducer and a little from above.
+    cut: the direction in which the skull is opened. It is tilted away from the
+         camera on purpose, so the cut edge of the bone is seen at an angle
+         instead of disappearing into the outline of the head.
+    """
+    apex = np.array(apex_mm, dtype=float)
+    toward = apex / np.linalg.norm(apex)              # unit vector from the head centre to the transducer
+    up = np.array([0.0, 0.0, 1.0])
+    side = np.cross(up, toward)
+    if np.linalg.norm(side) < 1e-6:                   # transducer straight above the head: any sideways direction will do
+        side = np.array([1.0, 0.0, 0.0])
+    side = side / np.linalg.norm(side)
+    eye = 0.80 * side + 0.45 * toward + 0.35 * up
+    cut = 0.75 * side - 0.25 * toward + 0.60 * up
+    return eye / np.linalg.norm(eye), cut / np.linalg.norm(cut)
+
+
+def cut_away(polydata, facing, offset_mm):
+    """Slice the cap off a surface: everything farther than offset_mm from the head centre in the direction `facing`.
+
+    A whole skull is a closed shell and would hide the brain. With a cap removed
+    there is a round window, and the brain shows through it. This is drawing
+    only: MATLAB's physics still uses the whole skull.
+    """
+    plane = vtk.vtkPlane()
+    plane.SetOrigin(offset_mm * facing[0], offset_mm * facing[1], offset_mm * facing[2])
+    plane.SetNormal(-facing[0], -facing[1], -facing[2])   # the clipper keeps the side the normal points to: the far side
+    clipper = vtk.vtkClipPolyData()
+    clipper.SetInputData(polydata)
+    clipper.SetClipFunction(plane)
+    clipper.Update()
+    return clipper.GetOutput()
+
+
+def show_head(ct_path, brain_path, apex_mm):
+    """Load the head and draw its bone (with a window cut into it) and its brain (see-through).
+
+    ct_path    : the CT-like volume MATLAB wrote (water 0, brain 40, bone 1000)
+    brain_path : the brain cavity on its own (0..255), only used to draw the brain surface
+    apex_mm    : where the transducer sits; it decides where the window in the skull is cut
+    Returns (volume, skull model, brain model).
+    """
     ct = slicer.util.loadVolume(ct_path, {"show": False})
-    ct.SetName("Head phantom")
+    ct.SetName("Head")
     ct.CreateDefaultDisplayNodes()
     display = ct.GetDisplayNode()
     display.SetAutoWindowLevel(False)
-    display.SetWindowLevelMinMax(-20, 200)            # grey scale: water 0 nearly black, brain 40 dark grey, bone 1000 white
-    skull = add_model(surface_from_volume(ct, 500, smooth=True), "Skull", BONE, opacity=0.12)
-    return ct, skull
+    display.SetWindowLevelMinMax(0, 100)              # grey scale: water 0 black, brain 40 mid grey, bone 1000 white
+    eye, cut = view_directions(apex_mm)               # a function can return two things; this unpacks them
+    bone = cut_away(surface_from_volume(ct, 500), cut, SKULL_WINDOW_MM)   # 500 = half-way between brain/water and bone
+    skull = add_model(bone, "Skull", BONE, opacity=SKULL_OPACITY)
+    skull.GetDisplayNode().SetBackfaceCulling(False)  # also draw the inside of the bowl, not only faces turned toward the camera
+    cavity = slicer.util.loadVolume(brain_path, {"show": False})
+    brain = add_model(surface_from_volume(cavity, 127.5, smooth=True), "Brain", BRAIN, opacity=BRAIN_OPACITY)   # 127.5 = half of 255
+    slicer.mrmlScene.RemoveNode(cavity)               # the surface is made; the volume itself is not needed any more
+    return ct, skull, brain
 
 
 def show_transducer(elements_local_mm, transducer_to_head, delays_us):
@@ -201,7 +260,7 @@ def style_pressure(volume_node, reference_kpa):
 
 
 def show_layers(background, foreground):
-    """Grey phantom underneath, coloured pressure on top, in all three slice views."""
+    """Grey head underneath, coloured pressure on top, in all three slice views."""
     slicer.util.setSliceViewerLayers(background=background, foreground=foreground, foregroundOpacity=0.9)
 
 
@@ -214,7 +273,7 @@ def set_view_text(text):
     view.scheduleRender()
 
 
-def arrange_views(center_mm, apex_mm, width_mm=165.0):
+def arrange_views(center_mm, apex_mm, width_mm=230.0):
     """Four-up layout, slices through center_mm showing about width_mm, and a 3D camera
     that sees the transducer and the focus side-on."""
     layout = slicer.app.layoutManager()
@@ -236,15 +295,9 @@ def arrange_views(center_mm, apex_mm, width_mm=165.0):
     view_node.SetUseDepthPeeling(True)                # draws overlapping see-through surfaces correctly
 
     apex = np.array(apex_mm, dtype=float)
-    toward = apex / np.linalg.norm(apex)              # unit vector from the head centre to the transducer
-    up = np.array([0.0, 0.0, 1.0])
-    side = np.cross(up, toward)
-    if np.linalg.norm(side) < 1e-6:                   # transducer straight above the head: any sideways direction will do
-        side = np.array([1.0, 0.0, 0.0])
-    side = side / np.linalg.norm(side)
-    eye = 400.0 * (0.80 * side + 0.45 * toward + 0.35 * up)
+    eye = 720.0 * view_directions(apex)[0]            # [0] = the first of the two vectors; 720 mm from the head centre
     camera = slicer.modules.cameras.logic().GetViewActiveCameraNode(view_node)
-    camera.SetFocalPoint(*(0.4 * apex))
+    camera.SetFocalPoint(*(0.3 * apex + np.array([0.0, 0.0, -35.0])))   # look a little below the head centre, so the face fits in
     camera.SetPosition(*eye)
     camera.SetViewUp(0, 0, 1)
     camera.ResetClippingRange()
@@ -261,7 +314,8 @@ def build_static_scene():
     """Everything fus_scene.py shows, built from the files in slicer/data/."""
     scene = read_scene()
     off, on = scene["cases"]                          # MATLAB wrote them in this order: uncorrected, corrected
-    ct, skull = show_head(os.path.join(DATA, scene["head_ct"]))
+    apex = np.array(scene["transducer_to_head"])[:3, 3]      # 4th column of the 4x4 matrix = where the transducer sits (mm)
+    ct, skull, brain = show_head(os.path.join(DATA, scene["head_ct"]), os.path.join(DATA, scene["head_brain"]), apex)
     show_transducer(scene["elements_local_mm"], scene["transducer_to_head"], on["delays_us"])
     add_point("Target", scene["target_mm"], GREEN, glyph="Cross2D", size_mm=6.0, label=True)
 
@@ -277,8 +331,7 @@ def build_static_scene():
         add_point("Focus: " + case["name"], case["focus_mm"], color)
         volumes.append(volume)
 
-    show_layers(ct, volumes[1])                       # corrected field on top of the phantom
-    apex = np.array(scene["transducer_to_head"])[:3, 3]
+    show_layers(ct, volumes[1])                       # corrected field on top of the head
     arrange_views(on["focus_mm"], apex)
     set_view_text("Focused ultrasound through the skull, %.0f kHz, %d elements\n%s\n%s" % (
         scene["f0_kHz"], len(scene["elements_local_mm"]), describe(off, "yellow"), describe(on, "red")))

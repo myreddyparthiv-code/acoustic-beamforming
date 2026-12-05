@@ -43,21 +43,22 @@ raw_file = fullfile(folder, 'pressure.raw');
 
 %% One-time preparation
 fprintf('Preparing the model ... ');   t0 = tic;
-S = fus3d_setup(dx=4e-3);                 % only the constants, the phantom and the element positions are used here
+S = fus3d_setup(dx=4e-3);                 % only the constants, the head model and the element positions are used here
 
 % Display grid in the transducer's own frame (beam along +z, bowl at z = 0).
 % The focus is about 3 mm wide and 11 mm long, so the grid is finer across
-% the beam (1 mm) than along it (2 mm).
+% the beam (1 mm) than along it (2 mm). Along the beam it runs from 70 to
+% 220 mm in front of the bowl, which covers the brain for every slider setting.
 lx = (-22:1:22) * 1e-3;
 ly = lx;
-lz = (36:2:150) * 1e-3;
+lz = (70:2:220) * 1e-3;
 step = [1e-3; 1e-3; 2e-3];                % voxel size (m), same order as [lx ly lz]
 [LX, LY, LZ] = ndgrid(lx, ly, lz);        % ndgrid: first index follows x, as everywhere in this project
 grid_local = [LX(:), LY(:), LZ(:)];       % G x 3 list of grid points
 sz = size(LX);
 
 % E(g, n) = pressure at grid point g from element n alone, firing with weight 1.
-% Stored in single precision: half the memory (about 240 MB), accurate to 1e-6.
+% Stored in single precision: half the memory (about 320 MB), accurate to 1e-6.
 E = complex(zeros(size(grid_local, 1), S.n_el, 'single'));
 for n = 1:S.n_el
     E(:, n) = single(fus3d_propagator(S, grid_local, S.el_local(n, :)));

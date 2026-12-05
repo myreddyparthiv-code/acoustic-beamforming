@@ -1,17 +1,19 @@
 function S = fus3d_setup(opt)
-%FUS3D_SETUP  Constants, head phantom, transducer and grid for the 3D focused-ultrasound model.
+%FUS3D_SETUP  Constants, head model (real skull shape), transducer and grid for the 3D focused-ultrasound model.
 %   S = fus3d_setup()                  default: 256-element spiral array, 1 mm grid
 %   S = fus3d_setup(dx=2e-3)           coarser 2 mm grid (8x fewer points, much faster)
 %   S = fus3d_setup(layout="grid")     elements on a regular grid (used to show grating lobes)
 %   S = fus3d_setup(n_el=128)          fewer elements
 %
-%   Coordinates: metres, origin at the head centre. In 3D Slicer the same axes
-%   are x = Right, y = Anterior, z = Superior (Slicer calls this "RAS").
+%   Coordinates: metres, origin in the middle of the brain cavity. In 3D Slicer
+%   the same axes are x = Right, y = Anterior, z = Superior (Slicer calls this "RAS").
 %
 %   Simplified model (state this in the report):
 %     - water and brain: uniform, c = 1500 m/s, no absorption
-%     - skull: ONE homogeneous bone layer between a sphere (outside) and a wavy
-%       inner surface, so the bone thickness changes around the head (2-10 mm)
+%     - skull: the real skull shape of the transcranial-ultrasound benchmark
+%       (see matlab/build_head_model.m for the source), filled with ONE
+%       homogeneous bone material. The shape is real; the inside of the bone
+%       (dense outer layers, spongy middle) is not modelled.
 %     - each element = point source, p ~ exp(-j k r)/r  (3D spreading; the 2D
 %       model in fus_setup used 1/sqrt(r))
 %     - skull effect = per-element time shift + amplitude loss along a straight
@@ -44,22 +46,39 @@ S.lambda     = S.c_tissue / S.f0;     % 3 mm wavelength
 Z1 = S.rho_tissue*S.c_tissue;   Z2 = S.rho_skull*S.c_skull;
 S.T_interface = 4*Z1*Z2 / (Z1 + Z2)^2;      % about 0.70 (-3.1 dB)
 
-%% Head phantom (same sizes as the 2D model: its slice z = 0 is the 2D head)
-S.R_head      = 0.070;                % outer skull radius (m)
-S.skull_t     = 0.006;                % mean bone thickness (m)
-S.skull_var   = 0.004;                % thickness changes +/- 4 mm around the head
-S.skull_var_z = 0.001;                % extra +/- 1 mm change from bottom to top
-% Inner skull radius for a unit direction (nx,ny,nz) from the head centre.
-% 3*nx^2*ny - ny^3 equals sin(3*azimuth)*cos(elevation)^3, so in the plane
-% z = 0 this is exactly the 2D model's  R_head - (t + var*sin(3*theta)).
-% Writing it with nx,ny,nz (not angles) keeps it smooth at the poles.
-S.skull_inner = @(nx, ny, nz) S.R_head - (S.skull_t ...
-                  + S.skull_var   * (3*nx.^2.*ny - ny.^3) ...
-                  + S.skull_var_z * (2*nx.*nz));
+%% Head: a real skull on a 1 mm grid (built once by matlab/build_head_model.m)
+% The file holds, for every 1 mm cube, the fraction that is bone and the
+% fraction that lies in the brain cavity (0..255 = 0..100 %).
+model_file = fullfile(fileparts(mfilename('fullpath')), '..', 'data', 'head_model.mat');
+if ~exist(model_file, 'file')
+    error('matlab/data/head_model.mat is missing. Run matlab/build_head_model.m once to create it.');
+end
+H = load(model_file);
+hx = H.gx_mm * 1e-3;   hy = H.gy_mm * 1e-3;   hz = H.gz_mm * 1e-3;     % cube centres (m)
+bone  = single(H.bone_u8)  / 255;     % "single" numbers take half the memory of MATLAB's usual "double"
+brain = single(H.brain_u8) / 255;
+S.head_source = H.source;
+% S.bone_frac(x, y, z) gives the bone fraction at ANY point, not only at cube
+% centres: a griddedInterpolant blends the eight cubes around the point. The
+% bone surface is where this value passes 0.5, which is much smoother than the
+% 1 mm stair steps of a yes/no grid. 'nearest' = outside the grid, use the edge value (water).
+S.bone_frac = griddedInterpolant({hx, hy, hz}, bone, 'linear', 'nearest');
+% A yes/no label per cube for quick look-ups: 0 = water, 1 = bone, 2 = brain (see fus3d_region).
+S.head_label = zeros(size(bone), 'uint8');
+S.head_label(brain >= 0.5) = 2;
+S.head_label(bone  >= 0.5) = 1;
+S.head_first = [hx(1), hy(1), hz(1)];  % centre of cube (1,1,1) in metres
+S.head_dx    = 1e-3;                   % cube size of the stored head (m)
+
+%% Default set-up used by the demo scripts (change it here and they all follow)
+S.pose0   = [20 35 0.145];            % transducer azimuth (deg), elevation (deg), distance from the head centre (m)
+S.target0 = [0.010 0.010 0.015];      % planned focus [x y z] (m)
 
 %% Transducer: elements on a spherical cap ("bowl"), all facing its centre of curvature
-S.roc      = 0.100;                   % radius of curvature = distance to the geometric focus (m)
-S.aperture = 0.120;                   % diameter of the bowl opening (m)
+% Sized for an adult head: the skull is up to 98 mm from the head centre, so
+% the bowl sits about 145 mm out and has to focus that far.
+S.roc      = 0.150;                   % radius of curvature = distance to the geometric focus (m)
+S.aperture = 0.180;                   % diameter of the bowl opening (m)
 a      = S.aperture/2;
 th_max = asin(a / S.roc);             % half-angle of the cap seen from the geometric focus
 switch opt.layout
@@ -98,16 +117,26 @@ S.el_pitch = sqrt(2*pi*S.roc^2*(1 - cos(th_max)) / S.n_el);   % typical spacing 
 S.p_free = 1.0e6;                     % 1 MPa free-field focal pressure
 S.scale  = S.p_free / (S.n_el / S.roc);
 
-%% Grid: a cube around the head, indexed P(ix, iy, iz)
-n = round(0.080 / opt.dx);
+%% Grid: a box around the head, indexed P(ix, iy, iz)
+% The pressure is computed on every "step"-th cube of the head grid: step = 1
+% for dx = 1 mm, 2 for 2 mm, and so on. The picks are lined up so that the
+% head centre (0,0,0) is always one of the grid points.
+step = round(opt.dx / S.head_dx);
+if step < 1 || abs(step*S.head_dx - opt.dx) > 1e-9
+    error('dx must be a whole number of millimetres (1e-3, 2e-3, ...).');
+end
+pick = @(g) [fliplr(find(abs(g) < 1e-9) : -step : 1), find(abs(g) < 1e-9) + step : step : numel(g)];
+kx = pick(hx);   ky = pick(hy);   kz = pick(hz);     % which cubes of the head grid are used
 S.dx = opt.dx;
-S.gx = (-n:n) * opt.dx;   S.gy = S.gx;   S.gz = S.gx;
+S.gx = hx(kx);   S.gy = hy(ky);   S.gz = hz(kz);
 % ndgrid (not meshgrid) keeps x as the FIRST index, which is the order 3D Slicer expects.
 [X, Y, Z] = ndgrid(S.gx, S.gy, S.gz);
-region    = reshape(fus3d_region(S, [X(:) Y(:) Z(:)]), size(X));
+region    = S.head_label(kx, ky, kz);
 S.sz      = size(X);
 S.brain   = region == 2;              % true where a grid point is inside the brain
 S.skull   = region == 1;              % true where a grid point is bone
+S.bone_grid  = bone(kx, ky, kz);      % bone fraction on this grid (for drawing smooth outlines)
+S.brain_grid = brain(kx, ky, kz);     % brain-cavity fraction on this grid
 S.brain_idx = find(S.brain);          % positions of the brain points inside the volume
 S.brain_pts = [X(S.brain_idx), Y(S.brain_idx), Z(S.brain_idx)];   % G x 3 list of brain points
 end

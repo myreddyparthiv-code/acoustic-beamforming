@@ -37,6 +37,6 @@ exit /b 1
 
 :no_data
 echo slicer\data\scene.json is missing.
-echo Run matlab\focused_ultrasound_3d.m in MATLAB first; it writes the head phantom 3D Slicer shows.
+echo Run matlab\focused_ultrasound_3d.m in MATLAB first; it writes the head model 3D Slicer shows.
 pause
 exit /b 1

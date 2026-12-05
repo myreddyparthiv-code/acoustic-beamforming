@@ -56,12 +56,14 @@ class LivePanel:
 
     def __init__(self):
         os.makedirs(LIVE, exist_ok=True)
-        scene = fs.read_scene()       # used for the phantom, the element positions and a starting pose
+        scene = fs.read_scene()       # used for the head, the element positions and a starting pose
         on = scene["cases"][-1]       # [-1] = last item: the corrected case
         self.reference_kpa = on["peak_kPa"]           # fixed colour scale, so a weaker focus really looks weaker
 
         # Things that never change: the head. Things MATLAB will move: everything else.
-        self.ct, self.skull = fs.show_head(os.path.join(fs.DATA, scene["head_ct"]))
+        apex = np.array(scene["transducer_to_head"])[:3, 3]    # where the transducer starts (mm)
+        self.ct, self.skull, self.brain = fs.show_head(os.path.join(fs.DATA, scene["head_ct"]),
+                                                       os.path.join(fs.DATA, scene["head_brain"]), apex)
         self.transducer = fs.show_transducer(scene["elements_local_mm"], scene["transducer_to_head"], on["delays_us"])
         self.target = fs.add_point("Target", scene["target_mm"], fs.GREEN, glyph="Cross2D", size_mm=6.0, label=True, locked=False)
         self.focus = fs.add_point("Focus", on["focus_mm"], fs.RED)
@@ -76,7 +78,7 @@ class LivePanel:
         self.updates = 0
 
         self.build_panel(scene["pose"])
-        fs.arrange_views(scene["target_mm"], np.array(scene["transducer_to_head"])[:3, 3])
+        fs.arrange_views(scene["target_mm"], apex)
         fs.show_layers(self.ct, None)
 
         # Dragging the target calls on_target_moved over and over; every slider calls on_change.
@@ -92,8 +94,8 @@ class LivePanel:
         panel = qt.QWidget()
         form = qt.QFormLayout(panel)
         self.az = self.slider(-180, 180, pose["az_deg"], " deg")
-        self.el = self.slider(-30, 90, pose["el_deg"], " deg")
-        self.dist = self.slider(80, 120, pose["dist_mm"], " mm")
+        self.el = self.slider(0, 90, pose["el_deg"], " deg")          # 0 = level with the head centre, 90 = straight above
+        self.dist = self.slider(125, 170, pose["dist_mm"], " mm")     # the skull reaches 98 mm from the centre, so no closer than 125
         form.addRow("Azimuth", self.az)
         form.addRow("Elevation", self.el)
         form.addRow("Distance", self.dist)
@@ -101,6 +103,18 @@ class LivePanel:
         self.correct.checked = True
         self.correct.connect("toggled(bool)", self.on_change)
         form.addRow(self.correct)
+
+        # Switches for the two head surfaces in the 3D view. "lambda on: ..." is a
+        # one-line function without a name: Qt calls it with True or False when
+        # the box is ticked or unticked, and it passes that on to the model.
+        show_skull = qt.QCheckBox("Show skull (3D view)")
+        show_skull.checked = True
+        show_skull.connect("toggled(bool)", lambda on: self.skull.GetDisplayNode().SetVisibility(on))
+        form.addRow(show_skull)
+        show_brain = qt.QCheckBox("Show brain (3D view)")
+        show_brain.checked = True
+        show_brain.connect("toggled(bool)", lambda on: self.brain.GetDisplayNode().SetVisibility(on))
+        form.addRow(show_brain)
 
         self.numbers = qt.QLabel("")
         self.numbers.setStyleSheet("font-family: Consolas, monospace;")   # fixed-width font keeps the columns lined up

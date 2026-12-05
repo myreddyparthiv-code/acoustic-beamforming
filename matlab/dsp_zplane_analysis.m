@@ -147,7 +147,7 @@ fprintf('   Saved figures/dsp_zplane_filters.png\n');
 % +/- 180*f0/fs degrees. Averaging exp(j*error) over that range gives
 % sin(pi*f0/fs)/(pi*f0/fs), so the focal pressure follows a sinc rule.
 S = fus3d_setup(dx=4e-3);                             % coarse grid: only single points are evaluated here
-T = fus3d_pose(20, 35, 0.095);   target = [0.010 0.010 0.015];
+T = fus3d_pose(S.pose0(1), S.pose0(2), S.pose0(3));   target = S.target0;   % the demo's transducer position and target
 [~, exact] = fus3d_simulate(S, T, target, true, volume=false);
 p_exact    = abs(fus3d_field(S, target, exact.el, exact.w));
 clocks = [1 1.5 2 2.5 3 4 5 6 8 10 15 20 40] * 1e6;   % sample clocks to try (Hz)
