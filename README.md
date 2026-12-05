@@ -1,12 +1,14 @@
 # Acoustic Array Beamforming
 
 This project simulates a microphone array and uses delay-and-sum beamforming
-to focus on one direction and weaken sound from others. It also extends the
-same idea to transmit focusing: focused ultrasound aimed through a model skull,
-with a live window that reports the focus.
+to focus on one direction and weaken sound from others. It then runs the same
+idea in transmit: a 256-element ultrasound array is focused through a model
+skull in 3D, and 3D Slicer shows the pressure field while MATLAB recomputes it.
 
-The main code is **MATLAB**, in [`matlab/`](matlab). An earlier Python version
-is kept in [`python/`](python) for a possible later port.
+The main code is **MATLAB**, in [`matlab/`](matlab). The [`slicer/`](slicer)
+folder holds two short Python scripts that draw MATLAB's results in 3D Slicer.
+They do no physics. An earlier Python version of the microphone part is kept
+in [`python/`](python) for a possible later port.
 
 ## Setup (MATLAB R2026a)
 
@@ -14,13 +16,26 @@ is kept in [`python/`](python) for a possible later port.
 2. Run `setup_project`. It adds `functions/` to MATLAB's path and lists which
    of the toolboxes below are installed.
 
-| Toolbox | Needed for |
+| Needs | Used by |
 |---|---|
-| Signal Processing | Mic-array part (optional; the core code uses plain `fft`) |
-| Deep Learning | 3D cGAN (planned) |
+| Signal Processing Toolbox | `dsp_zplane_analysis.m` (filter design, group delay). Everything else runs on base MATLAB. |
+| 3D Slicer 5.x | The scripts in `slicer/`. Tested on 5.12.3. Free from download.slicer.org. |
+| Deep Learning Toolbox | 3D cGAN (planned) |
 | Medical Imaging, Image Processing | Reading CT scans and building skull models (planned) |
 | Parallel Computing | GPU training and GPU k-Wave (planned) |
 | k-Wave 1.4.1 + C++/CUDA binaries | Full-wave ultrasound simulation (planned) |
+
+To run a script from a terminal instead of the MATLAB desktop, put two extra
+commands after it:
+
+```
+matlab -batch "focused_ultrasound_3d; close all force; pause(15)"
+```
+
+On R2026a, MATLAB stayed open after every batch run that had drawn a figure
+(seven runs out of seven) unless the figures were closed and it then waited
+about 15 seconds (two out of two). The script's results were complete either
+way. Scripts that draw nothing, like `fus3d_slicer_link`, exit normally.
 
 ## Scripts
 
@@ -29,29 +44,129 @@ is kept in [`python/`](python) for a possible later port.
 | `verify_bf.m` | Simulates a 4-mic array with a target at +30° and an interferer at −40°. Prints the SNR before and after beamforming, the noise-only gain against the 10·log₁₀(M) rule, and where each source is found. Saves `figures/verify_bf.png`. |
 | `beam_analysis.m` | Runs three report experiments: the theoretical beam pattern, SNR gain against mic count, and grating lobes from wide spacing. Saves `figures/beam_analysis.png`. |
 | `sign_check.m` | Shows that a sign mismatch between simulator and beamformer makes the beam point at −θ instead of +θ. |
-| `focused_ultrasound_nav.m` | Opens a live window with sliders for transducer angle, transducer distance and target position. It reports the peak intracranial pressure, the −6 dB focal size, the focal point, the target error and the update rate, with skull phase correction switchable. `focused_ultrasound_nav('save')` writes PNGs instead of opening the window. |
-| `functions/` | Helper functions: `simulate_array`, `delay_and_sum`, `band_energy`, `snr_db`, `fft_freqs`, and `fus_setup`, `fus_simulate`, `fus_metrics` for the ultrasound part. |
+| `focused_ultrasound_nav.m` | The 2D model. Opens a live window with sliders for transducer angle, transducer distance and target position. It reports the peak intracranial pressure, the −6 dB focal size, the focal point, the target error and the update rate, with skull phase correction switchable. `focused_ultrasound_nav('save')` writes PNGs instead of opening the window. |
+| `focused_ultrasound_3d.m` | The 3D model. Aims a 256-element bowl array through a skull phantom at an off-centre target, with and without skull correction. Saves `figures/fus3d_field.png`, `fus3d_profiles.png` and `fus3d_layout.png`, the results table `fus3d_results.csv`, and the volumes 3D Slicer opens (`slicer/data/`). Takes about a minute. |
+| `verify_fus3d.m` | Ten PASS/FAIL checks of the 3D model against answers known in advance: O'Neil's solution for a focused bowl, brute-force bone lengths, the focusing law, the sinc rule for delay rounding. Saves `figures/verify_fus3d.png`. |
+| `dsp_zplane_analysis.m` | The same systems seen in the z-plane: an array as a polynomial whose zeros are the beam nulls, IIR and FIR band-pass filters as pole-zero plots, and what rounding the firing delays to a clock costs. Saves three `figures/dsp_*.png`. |
+| `fus3d_slicer_link.m` | The MATLAB half of the live 3D Slicer demo. See [`slicer/README.md`](slicer/README.md). |
+| `functions/` | Helper functions: `simulate_array`, `delay_and_sum`, `band_energy`, `snr_db`, `fft_freqs`; `fus_setup`, `fus_simulate`, `fus_metrics` for the 2D model; `fus3d_setup`, `fus3d_pose`, `fus3d_simulate`, `fus3d_field`, `fus3d_propagator`, `fus3d_region`, `fus3d_metrics` and `write_nrrd` for the 3D model. |
+
+## 3D focused ultrasound
+
+The transducer is a spherical bowl (100 mm radius of curvature, 120 mm
+aperture) with 256 elements driven at 500 kHz. The head is a 70 mm sphere with
+a bone layer between about 2 and 10 mm thick, using the cortical-bone values
+from the Aubry et al. (2022) benchmark: 2800 m/s, 1850 kg/m³, 4 dB/cm.
+
+Each element is a point source, and the skull acts on each element separately.
+A wave that crosses bone on its straight line from element to target arrives
+early, because bone is faster than water, and weaker, because some of it is
+reflected and absorbed. Firing every element so that its wave reaches the
+target at the same instant is the delay-and-sum rule from the microphone part,
+run backwards.
+
+![Pressure field with skull correction off and on](figures/fus3d_field.png)
+
+| Case | Peak (MPa) | Target error (mm) | −6 dB focus (mm) | Isppa (W/cm²) | MI |
+|---|---|---|---|---|---|
+| No skull | 1.27 | 0.29 | 2.8 × 2.8 × 11.4 | 53.4 | 1.79 |
+| Skull, no correction | 0.44 | 2.86 | 3.5 × 3.7 × 12.6 | 6.5 | 0.63 |
+| Skull, corrected | 0.61 | 0.29 | 2.7 × 2.8 × 11.4 | 12.6 | 0.87 |
+
+The uneven bone spreads the element phases over 323°. Left alone, that moves
+the focus 2.9 mm off target and cuts the peak to 0.44 MPa. Adding each
+element's skull time shift to the focusing law puts the focus back within
+0.3 mm and raises the peak to 0.61 MPa. What is still missing against the
+no-skull case is absorbed or reflected energy, which no timing can recover.
+
+The pressure scale is a choice: the array is calibrated to give 1 MPa at its
+geometric focus in water. (The demo target is closer to the bowl than that
+point, hence 1.27 MPa without a skull.) Read the MPa, Isppa and MI columns as
+comparisons between cases.
+
+The elements sit on a sunflower spiral. At this element count the spacing is
+7 mm, more than two wavelengths, and a regular grid at that spacing throws
+grating lobes only 7 dB below the focus. The spiral keeps everything further
+than 10 mm from the focus below −21 dB (`figures/fus3d_layout.png`).
+
+`verify_fus3d.m` checks the model before any of this is trusted. Without a
+skull the focus is 18.02 mm long, against 18.02 mm from O'Neil's exact on-axis
+formula, and 3.45 mm wide against 3.53 mm from his shallow-bowl approximation.
+
+## The z-plane view
+
+`dsp_zplane_analysis.m` connects the project to pole-zero analysis.
+
+- A uniform N-element array is the polynomial 1 + z + … + z^(N−1), with
+  z = e^(jψ) and ψ = 2π(d/λ)(sin θ − sin θ₀). Its zeros on the unit circle are
+  the beam nulls. Real angles only reach an arc of 2d/λ turns of the circle.
+  Spacing above λ/2 wraps past one full turn, which is a grating lobe. The
+  4-mic array of `verify_bf.m` reaches only 0.14 of a turn at 600 Hz and never
+  gets to a zero, so it takes just 1.4 dB off the interferer.
+- A Butterworth band-pass around 500 kHz has poles at radius 0.90 to 0.93 and
+  a delay that changes across the band. A 61-tap FIR has zeros only and delays
+  every frequency by exactly 30 samples. In a beamformer one sample at 5 MHz
+  is 36° of phase at 500 kHz, so all channels must share the same filter delay.
+- A firing delay is z^(−D), and hardware only offers whole numbers of clock
+  ticks. Rounding the 256 delays leaves sinc(f₀/fs) of the exact focal
+  pressure: 90 % with a 2 MHz clock, 99.6 % at 10 MHz. The 3D simulation
+  follows that rule to within two points.
+
+![Delay rounding](figures/dsp_delay_quantization.png)
+
+## 3D Slicer
+
+![Live view in 3D Slicer](figures/slicer_live.png)
+
+1. Run `matlab/focused_ultrasound_3d.m` once. It writes the phantom and both
+   pressure fields to `slicer/data/`.
+2. Double-click `slicer/open_in_slicer.cmd` to look at that saved result, or
+   `slicer/start_live.cmd` for the live demo.
+
+In the live demo the sliders move the transducer, the green target can be
+dragged with the mouse, and a checkbox switches skull correction. MATLAB
+answers each change with a new field and new numbers, about ten times a second
+on the laptop this was written on. [`slicer/README.md`](slicer/README.md) has
+the details.
+
+The original plan was the MatlabBridge extension. In December 2026 the
+extension catalog had MatlabBridge builds for Slicer 5.8 and none for 5.12,
+so the two programs exchange plain files instead. Nothing has to be installed
+and all of the physics stays in MATLAB.
 
 ## Roadmap
 
-1. Replace the 2D point-source model in `fus_simulate` with **k-Wave** runs on
-   CT-based skulls. These become the training data.
+Done: the 2D model with its live window, the 3D model with a phase-screen
+skull, and the 3D Slicer link.
+
+1. Replace the phantom with a CT-based skull and the straight-ray skull model
+   with **k-Wave** runs. These become the training data.
 2. Train a **3D cGAN** in the Deep Learning Toolbox to predict the field quickly.
-3. Show it live in **3D Slicer** through the **MatlabBridge** extension.
+3. Send the cGAN's prediction through the same Slicer link in place of the
+   point-source model.
 
-## Key ideas
+## Main ideas
 
-- **Delay:** τ = x·sin θ / c. Fractional delays are applied as phase shifts in the frequency domain.
-- **Spacing:** d ≤ λ/2. Wider spacing causes grating lobes.
-- **Noise gain:** about 10·log₁₀(M) dB against uncorrelated noise.
-- **Transmit focusing:** each element is phased so its wave arrives at the target in step with the others. An uneven skull adds a phase error to each element, which shifts and blurs the focus.
+- The steering delay is τ = x·sin θ / c. Fractional delays are applied as phase shifts in the frequency domain.
+- Elements should sit no more than λ/2 apart. Wider spacing causes grating lobes unless the elements are placed irregularly.
+- Summing M channels gains about 10·log₁₀(M) dB against uncorrelated noise.
+- Transmit focusing delays each element so its wave arrives at the target in step with the others. An uneven skull adds a timing error to each element, which shifts and blurs the focus.
+- The model is linear, so the whole field is a matrix times the element weights, p = E·w. The live link computes E once and reuses it.
 
 ## Limitations
 
-The ultrasound model is 2D. It uses point sources and a straight-ray skull
-model, not a full-wave solver.
+Neither ultrasound model is a full-wave solver. For the 3D model in particular:
+
+- The skull changes each element's timing and strength but not its direction.
+  There is no refraction, no reverberation inside the bone and no shear wave.
+  Real skulls do all three, more so at steep angles.
+- Elements radiate equally in every direction, which flatters steering far
+  off axis.
+- Brain tissue is lossless and has the sound speed of water.
+- The head is a sphere with an invented thickness pattern, not anatomy.
 
 ## AI disclosure
 
 The code was drafted with Claude (Anthropic) and was reviewed and modified by
-the project team.
+the project team. The 3D model, the z-plane script and the 3D Slicer link were
+added in December 2026 and were also drafted with Claude.

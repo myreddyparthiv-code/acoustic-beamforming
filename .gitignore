@@ -4,3 +4,10 @@ __pycache__/
 *.npy
 *.wav
 .ipynb_checkpoints/
+
+# Written by matlab/focused_ultrasound_3d.m for 3D Slicer (42 MB, rebuilt in a minute)
+slicer/data/
+# Scratch files exchanged by the live MATLAB <-> 3D Slicer link
+slicer/live/
+# Test helpers with one laptop's paths written into them (see dev-tools/README.txt)
+dev-tools/
