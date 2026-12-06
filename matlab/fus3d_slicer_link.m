@@ -9,7 +9,7 @@ function fus3d_slicer_link(opt)
 %
 %   How the two programs talk: plain files in slicer/live/. No toolbox, no
 %   network, nothing to install.
-%     1. Slicer writes  request.json  {id, az_deg, el_deg, dist_mm, target_mm, correct}
+%     1. Slicer writes  request.json  {id, az_deg, el_deg, dist_mm, target_mm, correct, ai}
 %     2. MATLAB sees a new id, computes, and writes
 %          pressure.raw   pressure in kPa on a small grid that travels with the transducer
 %          result.json    the same id, where that grid sits in the head, and the metrics
@@ -61,9 +61,14 @@ sz = size(LX);
 % Stored in single precision: half the memory (about 320 MB), accurate to 1e-6.
 E = complex(zeros(size(grid_local, 1), S.n_el, 'single'));
 for n = 1:S.n_el
-    E(:, n) = single(fus3d_propagator(S, grid_local, S.el_local(n, :)));
+    E(:, n) = single(fus3d_propagator(S, grid_local, S.el_local(n, :), [0 0 S.roc]));   % [0 0 roc] = the point the elements face
 end
 fprintf('done in %.1f s (%d grid points x %d elements).\n', toc(t0), size(E));
+
+% The neural network for the "AI correction" switch, if it has been trained
+% (matlab/ai_skull_correction.m writes this file).
+net_file = fullfile(here, 'data', 'skull_net.mat');
+if exist(net_file, 'file'), A = load(net_file); else, A = []; end
 
 % A "quit" left over from the last session must not stop this one.
 last_id = [];
@@ -98,7 +103,15 @@ while n_done < opt.max_updates && toc(t_idle) < opt.idle_timeout
         correct = logical(req.correct);
 
         % Delays and skull effect for this pose and target (no volume: that comes from E).
-        [~, info] = fus3d_simulate(S, T, target, correct, volume=false);
+        use_ai = correct && isfield(req, 'ai') && logical(req.ai) && ~isempty(A);
+        if use_ai
+            % The network guesses the skull time shifts; the model then tells us
+            % what focus those guesses really give.
+            el_head = S.el_local * T(1:3,1:3).' + T(1:3,4).';
+            [~, info] = fus3d_simulate(S, T, target, true, volume=false, t_correct=fus3d_ai_predict(A, el_head, target));
+        else
+            [~, info] = fus3d_simulate(S, T, target, correct, volume=false);
+        end
         p = abs(E * single(info.w));                              % the whole field in one matrix product (Pa)
 
         % Where the grid points are in the head right now: rotate, then shift.
@@ -120,6 +133,7 @@ while n_done < opt.max_updates && toc(t_idle) < opt.idle_timeout
         res.transducer_to_head = [R, c * 1e3; 0 0 0 1];
         res.target_mm   = target * 1e3;
         res.correct     = correct;
+        res.ai          = use_ai;
         res.focus_mm    = m.focus * 1e3;
         res.peak_kPa    = m.peak / 1e3;
         res.error_mm    = m.error_mm;
@@ -132,6 +146,8 @@ while n_done < opt.max_updates && toc(t_idle) < opt.idle_timeout
         res.delays_us   = info.delays.' * 1e6;                    % firing delays, for colouring the elements
         if fus3d_region(S, target) ~= 2
             res.message = 'The target is outside the brain.';
+        elseif correct && isfield(req, 'ai') && logical(req.ai) && isempty(A)
+            res.message = 'No trained network found (run matlab/ai_skull_correction.m); using the ray-traced correction.';
         end
     catch err
         res.ok = false;   res.message = err.message;

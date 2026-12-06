@@ -49,6 +49,11 @@ for MATLAB" until then.
   head, and distance from the head centre.
 - Drag the green target in any view. The slice views follow it.
 - Untick "Skull correction" to see the focus drift off target and weaken.
+- Tick "AI correction" and MATLAB takes the skull time shifts from the neural
+  network trained by `matlab/ai_skull_correction.m` in place of the ray
+  tracer. The field is still computed by the physics model, so the numbers
+  show what the network's guess really achieves. The last line of the
+  readout says which correction is in use.
 - "Show skull" and "Show brain" hide or show the two surfaces in the 3D view.
 - "Save a screenshot" writes `figures/slicer_live.png` for the report.
 
@@ -61,8 +66,12 @@ To run the halves by hand instead, type `fus3d_slicer_link` in MATLAB (from
 the `matlab/` folder), then start Slicer with
 `Slicer.exe --python-script fus_live.py`.
 
-Measured on the development laptop: 58 updates in 5.6 s while a slider was
-being dragged, so about ten a second. MATLAB needs 55 to 120 ms per answer.
+Measured on the development laptop: MATLAB needs 40 to 60 ms per answer and
+Slicer about 45 ms to show it, so about ten updates a second. In automated
+tests with the Slicer window in the background, Slicer's redraw sometimes took
+half a second, which cut the rate to about two a second. The cause was not
+found. If the demo feels slow, look at the status line under the sliders: it
+shows MATLAB's time and the whole round trip for every update.
 
 ## How the link works
 
@@ -70,8 +79,8 @@ The two programs exchange three files in `live/`.
 
 | File | Written by | Contents |
 |---|---|---|
-| `request.json` | Slicer | An id, the three slider values, the target position, correction on or off |
-| `pressure.raw` | MATLAB | 45 × 45 × 58 pressures in kPa, 4-byte floats |
+| `request.json` | Slicer | An id, the three slider values, the target position, correction on or off, AI correction on or off |
+| `pressure.raw` | MATLAB | 45 × 45 × 76 pressures in kPa, 4-byte floats |
 | `result.json` | MATLAB | The same id, where the grid sits in the head, the metrics, the firing delays |
 
 Slicer asks one question at a time. It writes a request, waits until

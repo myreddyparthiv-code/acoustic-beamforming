@@ -11,6 +11,8 @@ What you can do:
   * sliders (right-hand panel): transducer azimuth, elevation and distance
   * drag the green "Target" point in any slice view or in the 3D view
   * tick or untick "Skull correction" and watch the focus move off target and weaken
+  * tick "AI correction" to let the neural network (matlab/ai_skull_correction.m)
+    choose the skull time shifts instead of the ray tracer
 
 Slicer does no physics. Each change is written to slicer/live/request.json;
 MATLAB (matlab/fus3d_slicer_link.m) answers with pressure.raw and result.json,
@@ -103,6 +105,10 @@ class LivePanel:
         self.correct.checked = True
         self.correct.connect("toggled(bool)", self.on_change)
         form.addRow(self.correct)
+        self.ai = qt.QCheckBox("AI correction (neural network picks the time shifts)")
+        self.ai.checked = False
+        self.ai.connect("toggled(bool)", self.on_change)
+        form.addRow(self.ai)
 
         # Switches for the two head surfaces in the 3D view. "lambda on: ..." is a
         # one-line function without a name: Qt calls it with True or False when
@@ -177,7 +183,7 @@ class LivePanel:
         self.target.GetNthControlPointPositionWorld(0, position)    # fills the list with the target's [x, y, z] in mm
         self.last_id = max(self.last_id + 1, int(time.time() * 1000))   # never the same id twice
         request = {"id": self.last_id, "az_deg": self.az.value, "el_deg": self.el.value, "dist_mm": self.dist.value,
-                   "target_mm": position, "correct": bool(self.correct.checked), "quit": quit}
+                   "target_mm": position, "correct": bool(self.correct.checked), "ai": bool(self.ai.checked), "quit": quit}
         try:
             with open(REQUEST + ".tmp", "w", encoding="utf-8") as f:
                 json.dump(request, f)
@@ -225,7 +231,8 @@ class LivePanel:
                 "Isppa          %.1f W/cm2    MI %.2f\n"
                 "Skull          %.1f mm mean bone, correction %s") % (
             r["peak_kPa"] / 1e3, r["error_mm"], r["lateral_mm"][0], r["lateral_mm"][1], r["axial_mm"],
-            r["isppa_W_cm2"], r["mi"], r["bone_mm"], "ON" if r["correct"] else "OFF")
+            r["isppa_W_cm2"], r["mi"], r["bone_mm"],
+            "AI network" if r.get("ai") else ("ray-traced" if r["correct"] else "OFF"))
         self.numbers.setText(text)
         fs.set_view_text(text)
         self.updates += 1

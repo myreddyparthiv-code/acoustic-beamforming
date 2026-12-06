@@ -11,6 +11,8 @@
 %   5) Correction     the corrected focus is on target, at the predicted pressure
 %   6) Superposition  p = E*w, stored in single precision, equals the direct sum (the live Slicer link uses this)
 %   7) Clock          rounding the delays to a 2 MHz clock costs what the sinc rule says
+%   8) Bone plate     the skull formula gives the textbook answers in two cases known by heart
+%   (The skull formula is also checked against a full-wave solver: verify_skull_kwave.m, 20 minutes.)
 %
 % Run: open this file in MATLAB and press Run (or type  verify_fus3d  in the
 % matlab/ folder). Takes about a minute. No toolboxes needed.
@@ -136,7 +138,9 @@ ok(end+1) = report('4 Focusing law', range_of(arrive_off) < 1e-12 && range_of(ar
 [P_on,  i_on]  = fus3d_simulate(S, T, target, true);
 m_off = fus3d_metrics(S, P_off, i_off);
 m_on  = fus3d_metrics(S, P_on,  i_on);
-predicted = S.scale * sum(i_on.amp ./ d);            % all waves in step at the target: their amplitudes simply add
+% All waves in step at the target: their amplitudes simply add. Each element's
+% own amplitude there is one column of the propagator (spreading and directivity).
+predicted = sum(abs(fus3d_propagator(S, target, i_on.el)).' .* i_on.amp);
 at_target = abs(fus3d_field(S, target, i_on.el, i_on.w));
 ok(end+1) = report('5a Predicted peak', abs(at_target/predicted - 1) < 1e-9, ...
     '%.4f MPa at the target with correction (sum of the element amplitudes: %.4f MPa)', at_target/1e6, predicted/1e6);
@@ -166,6 +170,22 @@ xs    = S.f0 / fs_clock;
 rule  = sin(pi*xs) / (pi*xs);                        % sinc(f0/fs): average of phase errors spread evenly over +/- half a tick
 ok(end+1) = report('7 Delay clock', abs(ratio - rule) < 0.03, ...
     'pressure at the target falls to %.3f of exact with a 2 MHz clock (sinc rule: %.3f)', ratio, rule);
+
+%% 8) The bone-plate formula in two cases with known answers
+% (a) A "plate" made of water changes nothing: everything gets through, on time.
+Sw = S;   Sw.c_skull = S.c_tissue;   Sw.rho_skull = S.rho_tissue;   Sw.alpha_np = 0;
+[t_w, a_w] = fus3d_skull_layer(Sw, [0.005; 0.008], [1; 0.9]);
+% (b) A plate without absorption that is exactly half a wavelength thick lets
+%     everything through at right angles: the echoes inside cancel the
+%     reflection (the reason camera lenses and sonar domes have tuned layers).
+Sl = S;   Sl.alpha_np = 0;
+[~, a_half]    = fus3d_skull_layer(Sl, 0.5 * S.c_skull / S.f0, 1);
+[~, a_quarter] = fus3d_skull_layer(Sl, 0.25 * S.c_skull / S.f0, 1);   % a quarter wavelength is the worst case
+Z1 = S.rho_tissue*S.c_tissue;   Z2 = S.rho_skull*S.c_skull;
+worst = 2*Z1*Z2 / (Z1^2 + Z2^2);                     % textbook value for the quarter-wave plate
+ok(end+1) = report('8 Bone plate', max(abs(a_w - 1)) < 1e-12 && max(abs(t_w)) < 1e-15 && abs(a_half - 1) < 1e-9 && abs(a_quarter - worst) < 1e-9, ...
+    'water plate passes %.6f; half-wave bone plate passes %.6f (expected 1); quarter-wave passes %.4f (expected %.4f)', ...
+    a_w(1), a_half, a_quarter, worst);
 
 %% Summary
 fprintf('\n%d of %d checks passed. Saved figures/verify_fus3d.png\n', sum(ok), numel(ok));

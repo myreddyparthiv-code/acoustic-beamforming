@@ -14,10 +14,13 @@ function S = fus3d_setup(opt)
 %       (see matlab/build_head_model.m for the source), filled with ONE
 %       homogeneous bone material. The shape is real; the inside of the bone
 %       (dense outer layers, spongy middle) is not modelled.
-%     - each element = point source, p ~ exp(-j k r)/r  (3D spreading; the 2D
-%       model in fus_setup used 1/sqrt(r))
-%     - skull effect = per-element time shift + amplitude loss along a straight
-%       ray ("phase screen"). Refraction, reverberation and shear waves are ignored.
+%     - each element = small disc (piston), p ~ D(theta) exp(-j k r)/r
+%     - skull effect = one complex factor per element ("phase screen"): where
+%       the element's ray enters the bone, the skull is treated as a flat bone
+%       plate between water and brain, hit at the ray's angle. The plate
+%       formula includes refraction, the echoes inside the bone, absorption
+%       and the critical angle. Shear waves in the bone are ignored, and the
+%       ray itself is still drawn straight.
 %   Bone values are the cortical-bone numbers of the transcranial benchmark by
 %   Aubry et al., J. Acoust. Soc. Am. 152, 1003 (2022): 2800 m/s, 1850 kg/m^3,
 %   4 dB/cm at 500 kHz.
@@ -38,6 +41,7 @@ S.c_skull    = 2800;                  % m/s, bone is faster
 S.rho_tissue = 1000;                  % kg/m^3
 S.rho_skull  = 1850;                  % kg/m^3
 S.alpha_skull = 4;                    % absorption in bone, dB per cm at 500 kHz
+S.alpha_np    = S.alpha_skull * 100 / (20*log10(exp(1)));   % the same in nepers per metre (1 Np = 8.686 dB)
 S.k          = S.w / S.c_tissue;      % wavenumber in water (rad/m)
 S.lambda     = S.c_tissue / S.f0;     % 3 mm wavelength
 
@@ -109,6 +113,7 @@ S.el_local = S.roc * [sin(th).*cos(ph), sin(th).*sin(ph), 1 - cos(th)];   % N x 
 S.n_el     = size(S.el_local, 1);
 S.layout   = opt.layout;
 S.el_pitch = sqrt(2*pi*S.roc^2*(1 - cos(th_max)) / S.n_el);   % typical spacing = sqrt(cap area / N)
+S.el_radius = 0.004;                  % each element is a disc of this radius (m); 0 = ideal point source
 
 %% Pressure units
 % Real transducers are calibrated in a water tank. We do the same: the sum over

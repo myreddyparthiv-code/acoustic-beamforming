@@ -1,0 +1,4 @@
+case,median_fraction_of_exact,worst_fraction_of_exact
+no correction,0.644114522286606,0.109411589563335
+AI correction,0.974553376892928,0.839372460820885
+exact correction,1,1
