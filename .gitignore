@@ -14,3 +14,12 @@ dev-tools/
 # Skull meshes downloaded by matlab/build_head_model.m (13 MB) and its check pictures
 matlab/data/skull-stl/
 matlab/data/head_model_*.png
+# AI playground: private Python environment, this laptop's Python path, big data exports, experiment outputs
+ai/.venv/
+ai/python_path.txt
+ai/data/
+ai/runs/
+matlab/data/skull_net_*.mat
+# Other groups' code, weights and data (non-commercial licences: not to be re-shared)
+ai/external/
+ai/runs3d/

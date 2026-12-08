@@ -165,6 +165,9 @@ real. In the live demo the "AI correction" box makes MATLAB take the delays
 from the network; the pressure field is still computed by the physics model,
 so the numbers on screen show what the network's guess really does.
 
+To try other network designs, train in PyTorch on the laptop's GPU, on Google
+Colab or on a cloud machine: see [`ai/README.md`](ai/README.md).
+
 ## The z-plane view
 
 `dsp_zplane_analysis.m` connects the project to pole-zero analysis.

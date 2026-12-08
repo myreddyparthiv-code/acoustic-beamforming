@@ -30,6 +30,7 @@ arguments
     opt.max_updates  (1,1) double  = Inf      % stop after this many answers
     opt.idle_timeout (1,1) double  = Inf      % stop after this many seconds without a request
     opt.quiet        (1,1) logical = false    % true = do not print a line for every update
+    opt.net_file     (1,1) string  = ""       % network for the "AI correction" switch ("" = data/skull_net.mat)
 end
 
 here = fileparts(mfilename('fullpath'));
@@ -68,6 +69,7 @@ fprintf('done in %.1f s (%d grid points x %d elements).\n', toc(t0), size(E));
 % The neural network for the "AI correction" switch, if it has been trained
 % (matlab/ai_skull_correction.m writes this file).
 net_file = fullfile(here, 'data', 'skull_net.mat');
+if opt.net_file ~= "", net_file = fullfile(here, opt.net_file); end   % e.g. one imported by ai_import_network.m
 if exist(net_file, 'file'), A = load(net_file); else, A = []; end
 
 % A "quit" left over from the last session must not stop this one.
