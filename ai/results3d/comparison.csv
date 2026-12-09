@@ -1,0 +1,8 @@
+model,n,relative_l2,focal_position_error_mm,max_pressure_error,focal_pressure_error,focal_iou_fwhm
+"free field (ours, no skull)",10,0.5927,6.9255,0.0,0.2441,0.3018
+"phase screen (ours, linear)",10,0.5986,3.9852,0.0,0.0582,0.6241
+deeptfus-base at 256^3 (native),10,0.4105,4.5379,0.2381,0.5666,0.1097
+deeptfus-base (pretrained),10,0.5125,6.9651,0.0003,0.4292,0.1111
+"prior_res (ours, trained)",10,0.2224,1.8856,0.0156,0.0575,0.6974
+"ct_mask (ours, trained)",10,0.3467,3.633,0.2046,0.4256,0.2362
+ensemble of 5 (ours),10,0.2166,2.0975,0.019,0.0564,0.7206

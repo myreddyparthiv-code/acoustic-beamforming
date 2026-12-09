@@ -1,0 +1,16 @@
+{
+ "inputs": [
+  "ct",
+  "mask"
+ ],
+ "residual": false,
+ "res": 96,
+ "width": 16,
+ "depth": 4,
+ "epochs": 60,
+ "batch": 2,
+ "lr": 0.001,
+ "smoke": false,
+ "n_train": 255,
+ "n_val": 20
+}

@@ -1,0 +1,86 @@
+WAITING for overnight.cmd Wed 12/09/2026  0:14:55.23 
+START Wed 12/09/2026  6:09:55.15 
+Device cuda | 255 train, 20 val simulations | 96^3 | inputs ['ct', 'mask', 'ff', 'ps'] (residual)
+  train: 10/255 prepared
+  train: 20/255 prepared
+  train: 30/255 prepared
+  train: 40/255 prepared
+  train: 50/255 prepared
+  train: 60/255 prepared
+  train: 70/255 prepared
+  train: 80/255 prepared
+  train: 90/255 prepared
+  train: 100/255 prepared
+  train: 110/255 prepared
+  train: 120/255 prepared
+  train: 130/255 prepared
+  train: 140/255 prepared
+  train: 150/255 prepared
+  train: 160/255 prepared
+  train: 170/255 prepared
+  train: 180/255 prepared
+  train: 190/255 prepared
+  train: 200/255 prepared
+  train: 210/255 prepared
+  train: 220/255 prepared
+  train: 230/255 prepared
+  train: 240/255 prepared
+  train: 250/255 prepared
+  train: 255/255 prepared
+  val: 10/20 prepared
+  val: 20/20 prepared
+Network: 4454081 weights
+epoch   1  loss 0.0016  val rel-L2 0.530  focus error 1.6 mm  (91 s)
+epoch   5  loss 0.0008  val rel-L2 0.318  focus error 1.9 mm  (448 s)
+epoch  10  loss 0.0006  val rel-L2 0.262  focus error 1.6 mm  (894 s)
+epoch  15  loss 0.0005  val rel-L2 0.256  focus error 1.9 mm  (1341 s)
+epoch  20  loss 0.0005  val rel-L2 0.236  focus error 1.9 mm  (1787 s)
+epoch  25  loss 0.0005  val rel-L2 0.234  focus error 1.9 mm  (2233 s)
+epoch  30  loss 0.0005  val rel-L2 0.227  focus error 1.9 mm  (2679 s)
+epoch  35  loss 0.0005  val rel-L2 0.226  focus error 1.9 mm  (3125 s)
+epoch  40  loss 0.0005  val rel-L2 0.243  focus error 1.9 mm  (3572 s)
+epoch  45  loss 0.0005  val rel-L2 0.202  focus error 1.3 mm  (4018 s)
+epoch  50  loss 0.0005  val rel-L2 0.201  focus error 1.3 mm  (4465 s)
+epoch  55  loss 0.0005  val rel-L2 0.201  focus error 0.7 mm  (4910 s)
+epoch  60  loss 0.0005  val rel-L2 0.199  focus error 0.0 mm  (5357 s)
+Best validation rel-L2 0.199. Saved C:\Users\DELL\beamforming-check\ai\runs3d\tx_scratch
+STEP tx_scratch exit 0  7:39:47.02 
+Device cuda | JEPA on 255 heads | 96^3 | inputs ['ct', 'mask', 'ff', 'ps']
+  train: 10/255 prepared
+  train: 20/255 prepared
+  train: 30/255 prepared
+  train: 40/255 prepared
+  train: 50/255 prepared
+  train: 60/255 prepared
+  train: 70/255 prepared
+  train: 80/255 prepared
+  train: 90/255 prepared
+  train: 100/255 prepared
+  train: 110/255 prepared
+  train: 120/255 prepared
+  train: 130/255 prepared
+  train: 140/255 prepared
+  train: 150/255 prepared
+  train: 160/255 prepared
+  train: 170/255 prepared
+  train: 180/255 prepared
+  train: 190/255 prepared
+  train: 200/255 prepared
+  train: 210/255 prepared
+  train: 220/255 prepared
+  train: 230/255 prepared
+  train: 240/255 prepared
+  train: 250/255 prepared
+  train: 255/255 prepared
+Encoder 3907104 weights, predictor 538656 weights
+epoch   1  loss 0.2864  target feature spread 0.199  (47 s)
+epoch   5  loss 0.0083  target feature spread 0.108  (230 s)
+epoch  10  loss 0.0076  target feature spread 0.094  (460 s)
+STEP jepa exit 1073807364  7:48:14.72 
+STEP tx_jepa exit -1073741205  7:48:17.28 
+STEP gan exit -1073741205  7:48:17.69 
+STEP eval exit -1073741205  7:48:18.02 
+STEP bench exit -1073741205  7:48:18.30 
+STEP decide exit -1073741205  7:48:18.61 
+STEP push exit -1073741205  7:48:18.86 
+DONE Wed 12/09/2026  7:48:18.86 
