@@ -112,3 +112,20 @@ original plan. In December 2026 the extension catalog had builds of it for
 Slicer 5.8 and none for 5.12. Exchanging files needs no extension and no
 toolbox, and it is easy to see what is going on: open `live/request.json` in
 a text editor while dragging a slider.
+
+## The trained 3D networks (`open_nn3d.cmd`)
+
+Shows what the 3D networks from `ai/train3d.py` predict for one TFUScapes test head.
+First write the volumes (no training, about a minute), then double-click `open_nn3d.cmd`:
+```
+ai\.venv\Scripts\python.exe ai\demo3d_export.py            (a typical test head)
+ai\.venv\Scripts\python.exe ai\demo3d_export.py --list     (scores of all 10 test heads)
+ai\.venv\Scripts\python.exe ai\demo3d_export.py --sample A00033747_exp_1
+```
+Top row, all through the k-Wave focus and moving together: k-Wave (the truth),
+the network given our linear model, the same network given only the CT, and our
+linear model alone. Each field is scaled to its own peak (Inferno colours; below 10 %
+is see-through). The corner of each view gives its error against k-Wave. The 3D view
+shows the skull (CT above 700 HU), the k-Wave focus as a white mesh and the network's
+focus in red, both as the region within 6 dB of the peak. The volumes come from
+non-commercial data, so `slicer/data/nn3d/` stays out of git.
