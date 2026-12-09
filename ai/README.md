@@ -129,6 +129,25 @@ settled, and the pretrained model's own page reports that it did not reach
 the paper's focus accuracy. On its full 597-sample test set it scored 0.384
 relative L2, close to the 0.410 seen here, so it is loaded correctly.
 
+### Trained results (96³, 255 training simulations, 60 epochs, RTX 3050)
+
+Same 10 test simulations and metrics as above, medians:
+
+| Model | Relative L2 | Focus position error | Pressure error at the true focus | Focal overlap (IoU) | Training time |
+|---|---|---|---|---|---|
+| `prior_res`: CT + our linear model, learns only the correction | **0.222** | **1.9 mm** | 0.057 | **0.697** | 81 min |
+| `ct_mask`: CT only | 0.347 | 3.6 mm | 0.426 | 0.236 | 81 min |
+| Our linear model alone (from the table above) | 0.599 | 4.0 mm | 0.058 | 0.624 | none |
+| DeepTFUS reproduction at its own 256³ (above) | 0.410 | 4.5 mm | 0.567 | 0.110 | 9 h on an H100 (their figure) |
+
+Giving the network our physics model helped on every measure: rel-L2 0.222
+against 0.347 for the same network without it. It also beat the pretrained
+DeepTFUS reproduction, but the comparison is not even: ours is scored at
+96³ (1.33 mm voxels) and theirs at 256³ (0.5 mm), and 10 test simulations
+from 5 skulls is a small sample. The trained weights stay out of git, since
+the training data's licence (CC BY-NC-ND) does not allow sharing what is made
+from it; `train3d_both.cmd` rebuilds them in about 3 hours.
+
 TUSNet (2D) is downloaded but not run yet: its loader needs more libraries.
 
 The experiment this sets up: train `train3d.py` three ways (CT only, CT plus
