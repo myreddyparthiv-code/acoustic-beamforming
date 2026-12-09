@@ -64,8 +64,8 @@ def main():
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--smoke", action="store_true", help="code check only: 2 epochs at 48^3 on the test files")
-    ap.add_argument("--arch", default="unet", choices=["unet", "tx"],
-                    help="unet = convolutions only; tx = convolutional embedding + transformer at the 12^3 level")
+    ap.add_argument("--arch", default="unet", choices=["unet", "tx", "longconv"],
+                    help="unet = convolutions only; tx = convolutional embedding + transformer at the 12^3 level; longconv = same, with FFT long convolutions instead of attention")
     ap.add_argument("--tx-dim", type=int, default=192)
     ap.add_argument("--tx-layers", type=int, default=6)
     ap.add_argument("--tx-heads", type=int, default=6)

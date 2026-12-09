@@ -250,9 +250,69 @@ class TxUNet3D(nn.Module):
         return batch["ps"] + y if self.residual else y
 
 
+class LongConv3D(nn.Module):
+    """One long-convolution block (Hyena idea, Poli et al. 2023, in 3D) on the 12^3 token grid.
+
+    Instead of attention, every channel is convolved with a kernel as big as the whole grid, so
+    each cell still "sees" every other cell, like a transformer, but the cost grows like N log N
+    (done with the FFT) instead of N^2. The kernel is not stored voxel by voxel: a tiny network
+    makes it from the offset (dx, dy, dz), times a learned decay with distance. That keeps the
+    weight count small and makes nearby cells matter more unless training says otherwise.
+    A gate (multiply by a second learned signal) lets the block switch paths on and off per cell.
+    For a signals-and-systems reader: this is a learned linear shift-invariant filter, applied by
+    multiplying spectra, with a nonlinear gate after it.
+    """
+
+    def __init__(self, dim, grid, hidden=32, freqs=4):
+        super().__init__()
+        self.grid, self.dim = grid, dim
+        n = 2 * grid                                                     # zero-pad to 2g: linear, not circular, convolution
+        o = torch.arange(n); o = torch.where(o < grid, o, o - n).float() / grid      # signed offsets, -1..1
+        off = torch.stack(torch.meshgrid(o, o, o, indexing="ij"), -1).reshape(-1, 3)  # [(2g)^3, 3]
+        f = 2.0 ** torch.arange(freqs) * math.pi
+        feat = torch.cat([off] + [fn(off[..., None] * f).flatten(1) for fn in (torch.sin, torch.cos)], 1)
+        self.register_buffer("feat", feat)                               # fixed position features of each offset
+        self.register_buffer("dist", off.norm(dim=1))                    # distance of each offset
+        self.kernel_net = nn.Sequential(nn.Linear(feat.shape[1], hidden), nn.GELU(), nn.Linear(hidden, dim))
+        self.decay = nn.Parameter(torch.linspace(0.5, 4.0, dim))         # each channel its own reach
+        self.norm1, self.norm2 = nn.LayerNorm(dim), nn.LayerNorm(dim)
+        self.inp = nn.Linear(dim, 2 * dim)                               # value and gate
+        self.outp = nn.Linear(dim, dim)
+        self.mlp = nn.Sequential(nn.Linear(dim, 4 * dim), nn.GELU(), nn.Linear(4 * dim, dim))
+
+    def kernel(self):
+        k = self.kernel_net(self.feat) * torch.exp(-self.decay.abs()[None] * self.dist[:, None])
+        n = 2 * self.grid
+        return k.t().reshape(self.dim, n, n, n)
+
+    def forward(self, t):                                                # t: [B, g^3, dim]
+        b, g = t.shape[0], self.grid
+        v, gate = self.inp(self.norm1(t)).chunk(2, dim=-1)
+        v = v.float().transpose(1, 2).reshape(b, self.dim, g, g, g)      # FFT in 32-bit: 24 is not a power of 2
+        n = 2 * g
+        V = torch.fft.rfftn(v, s=(n, n, n), dim=(2, 3, 4))
+        K = torch.fft.rfftn(self.kernel().float(), dim=(1, 2, 3))
+        y = torch.fft.irfftn(V * K[None], s=(n, n, n), dim=(2, 3, 4))[..., :g, :g, :g]
+        y = y.reshape(b, self.dim, -1).transpose(1, 2).to(t.dtype)
+        t = t + self.outp(y * F.gelu(gate))
+        return t + self.mlp(self.norm2(t))
+
+
+class LongConvUNet3D(TxUNet3D):
+    """TxUNet3D with its transformer layers swapped for long-convolution blocks. Same everything else."""
+
+    def __init__(self, inputs=("ct", "mask"), width=16, depth=4, residual=False, dim=192, layers=6, res=96):
+        super().__init__(inputs, width, depth, residual, dim, layers, 6, res)
+        self.tx = nn.Sequential(*[LongConv3D(dim, self.grid) for _ in range(layers)])
+
+
 def build_net(cfg):
-    """The right network for a saved config (U-Net unless config says 'tx')."""
-    if cfg.get("arch", "unet") == "tx":
+    """The right network for a saved config: 'unet' (default), 'tx' or 'longconv'."""
+    arch = cfg.get("arch", "unet")
+    if arch == "longconv":
+        return LongConvUNet3D(cfg["inputs"], cfg["width"], cfg["depth"], cfg["residual"],
+                              cfg["tx_dim"], cfg["tx_layers"], cfg["res"])
+    if arch == "tx":
         return TxUNet3D(cfg["inputs"], cfg["width"], cfg["depth"], cfg["residual"],
                         cfg["tx_dim"], cfg["tx_layers"], cfg["tx_heads"], cfg["res"])
     return UNet3D(cfg["inputs"], cfg["width"], cfg["depth"], cfg["residual"])
