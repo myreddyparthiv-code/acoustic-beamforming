@@ -25,6 +25,14 @@ from docx.shared import Inches, Pt, RGBColor
 
 HERE = Path(__file__).resolve().parent      # .../report
 FIG = HERE.parent / "figures"               # PNGs written by the MATLAB and Python scripts
+BENCH = HERE.parent / "ai" / "results3d" / "bench_summary.csv"   # written by ai/bench3d.py
+
+
+def read_bench():
+    """Accuracy rows of bench_summary.csv as {model name: {metric: value}}; the speed section is skipped."""
+    import csv
+    lines = BENCH.read_text().split("\n\n")[0].splitlines()
+    return {r["model"]: {k: float(v) for k, v in r.items() if k != "model"} for r in csv.DictReader(lines)}
 OUT = HERE / "TFUS_beamforming_example_report.docx"
 BLUE = RGBColor(0x1F, 0x4E, 0x79)
 
@@ -62,7 +70,7 @@ def draw_block_diagram(path):
     ax.text(0.05, 1.42, "Aim 2: deep-learning decision box (PyTorch)", fontsize=9.5, fontweight="bold", color="#5B2C83")
     box(0.05, 0.2, 1.95, 0.95, "Training data\nTFUScapes: 2,483 k-Wave\nsims, 125 skulls", grey)
     box(2.2, 0.2, 2.4, 0.95, "3D U-Net (1.4 M weights)\nin: CT + transducer +\nlinear-model field\nout: correction to the field", a2)
-    box(5.0, 0.2, 2.6, 0.95, "Decision rule (proposed)\nfocus within 2 mm of target?\npeak in the brain, not the bone?\nnetwork and physics agree?", a2, lw=1.8)
+    box(5.0, 0.2, 2.6, 0.95, "Decision rule (5-network ensemble)\nfocus within 2 mm of target?\npeak in the brain, not the bone?\nnetworks agree within 2 mm?", a2, lw=1.8)
     box(8.0, 0.6, 1.7, 0.55, "GO: treat", "#CDEBC5")
     box(8.0, 0.0, 1.7, 0.5, "RE-AIM, or\nrun k-Wave", "#F6D5C8")
     arrow(2.0, 0.675, 2.2, 0.675)
@@ -289,8 +297,8 @@ def build():
     figure(doc, fig1, "Figure 1. Project schematic.",
            "Blue: the MATLAB model (Aim 1) turns a pose and target into firing delays and a 3D field, checked "
            "in the z-plane. Purple: the decision box (Aim 2). A 3D U-Net trained on public k-Wave simulations "
-           "takes the CT and the linear model's field and outputs a corrected field. A proposed rule turns that "
-           "into GO or RE-AIM. Green: 3D Slicer (Aim 3) shows the result and sends back a new pose.")
+           "takes the CT and the linear model's field and outputs a corrected field. A rule on five such networks "
+           "turns that into GO, RE-AIM or UNSURE. Green: 3D Slicer (Aim 3) shows the result and sends back a new pose.")
 
     # ---- 3. Aim 1
     h1(doc, "3. AIM 1: A LINEAR MODEL OF FOCUSING THROUGH THE SKULL")
@@ -320,7 +328,7 @@ def build():
     figure(doc, FIG / "fus3d_field.png", "Figure 2. Pressure field through the skull (Aim 1).",
            "(A) Plain focusing law. (B) With skull correction. Three slices through the target and a 3D view of "
            "the elements. Colour is pressure in dB relative to the corrected peak; the cross marks the target "
-           "and the star the focus. White lines are the bone surfaces.", width=5.9)
+           "and the star the focus. White lines are the bone surfaces.", width=5.2)
     para(doc, "Table 2. Focus metrics (1 mm grid; pressures scaled to 1 MPa at the focus in water).",
          size=9.5, bold=True, before=2, after=1).paragraph_format.keep_with_next = True
     table(doc, [
@@ -359,45 +367,68 @@ def build():
               "weighted toward the focus plus a gradient term. A twin network got CT and transducer only. Each "
               "trained for 60 epochs (82 min on a laptop RTX 3050). Training, validation and test heads were "
               "different people. The test fields were scored against k-Wave with the same metric code as the "
-              "DeepTFUS reproduction, next to its pretrained weights.",
+              "DeepTFUS reproduction, next to its pretrained weights. We then tried more complex networks with "
+              "the same inputs, data and loss: an ensemble of five U-Nets; a conditional GAN (a 3D critic the "
+              "U-Net learns to fool); a transformer on a 12^3 grid of convolutional features; the same "
+              "transformer pretrained with JEPA [13] (predicting features of hidden blocks, no k-Wave needed); a "
+              "long-convolution network [14] (grid-wide FFT filters, a learned LTI system per channel); and an "
+              "energy-based transformer [15] (two learned gradient steps on a fit score, from the linear field).",
          lead="Exp. 2b, A 3D field network trained on k-Wave.")
-    para(doc, "Table 3. 3D field prediction on 10 unseen test simulations (5 skulls), medians.",
+    para(doc, "Table 3. 3D field prediction on 10 unseen test simulations (5 skulls): medians, with a 95% bootstrap interval for the error.",
          size=9.5, bold=True, before=2, after=1).paragraph_format.keep_with_next = True
-    table(doc, [
-        ["Model", "Relative L2 error", "Focus position error", "Pressure error at true focus", "Focal overlap (IoU)"],
-        ["Linear model, skull ignored (ours)", "0.593", "6.9 mm", "0.24", "0.30"],
-        ["Linear model, phase screen (ours)", "0.599", "4.0 mm", "0.06", "0.62"],
-        ["DeepTFUS reproduction, pretrained, 256^3 [11]", "0.410", "4.5 mm", "0.57", "0.11"],
-        ["U-Net, CT only (ours)", "0.347", "3.6 mm", "0.43", "0.24"],
-        ["U-Net + linear model, residual (ours)", "0.222", "1.9 mm", "0.06", "0.70"],
-    ], [2.6, 1.2, 1.2, 1.4, 1.1], size=9)
+    B = read_bench()
+    shown = [  # (name in bench_summary.csv, name in the report)
+        ("Linear model, skull ignored", "Linear model, skull ignored (ours)"),
+        ("Linear model, phase screen", "Linear model, phase screen (ours)"),
+        ("DeepTFUS pretrained (256^3)", "DeepTFUS reproduction, pretrained, 256^3 [11]"),
+        ("U-Net, CT only", "U-Net, CT only"),
+        ("cGAN + linear model", "Conditional GAN + linear model"),
+        ("Transformer U-Net + linear", "Transformer + linear model"),
+        ("Transformer U-Net + linear, JEPA-pretrained", "Transformer + linear, JEPA-pretrained"),
+        ("Energy-based transformer", "Energy-based transformer + linear"),
+        ("Long-conv U-Net + linear", "Long-convolution + linear model"),
+        ("U-Net + linear model", "U-Net + linear model, residual"),
+        ("Ensemble of 5 (U-Net + linear)", "Ensemble of 5 U-Nets + linear"),
+    ]
+    rows = [["Model", "Relative L2 error [95% CI]", "Focus position error", "Pressure error at true focus",
+             "Focal overlap (IoU)"]]
+    for key, label in shown:
+        if key in B:                     # a model whose run has not finished is simply left out
+            r = B[key]
+            rows.append([label, "%.3f [%.2f, %.2f]" % (r["relative_l2"], r["relative_l2_lo"], r["relative_l2_hi"]),
+                         "%.1f mm" % r["focal_position_error_mm"], "%.2f" % r["focal_pressure_error"],
+                         "%.2f" % r["focal_iou_fwhm"]])
+    table(doc, rows, [2.5, 1.45, 1.1, 1.3, 1.15], size=8.5)
     figure(doc, FIG / "nn3d_compare.png", "Figure 3. One unseen test head, slice through the k-Wave focus.",
-           "CT in grey, pressure (each field scaled to its own peak) in colour. On this head the CT-only "
-           "network places the peak closer (1.9 mm) than the physics-guided one (5.7 mm), although over all 10 "
-           "heads the physics-guided network is better on every metric. Data: TFUScapes [11].")
+           "CT in grey, pressure (each scaled to its own peak) in colour. Here the CT-only network places the "
+           "peak closer (1.9 against 5.7 mm), though over all 10 heads the physics-guided one is better. Data: [11].")
     body(doc, "Given our model as input, the network's whole-field error fell from 0.347 to 0.222 and its focus "
-              "error from 3.6 to 1.9 mm. It kept the linear model's good pressure at the focus (0.06) and the "
-              "best focal overlap. It also beat the pretrained DeepTFUS reproduction, though not on equal terms: "
-              "that network is scored at 256^3, ours at 96^3, and 10 test simulations is a small sample. The "
-              "reproduction scored 0.384 on the full 597-simulation test set, close to the 0.410 seen here.",
+              "error from 3.6 to 1.9 mm, better on all 10 test heads (sign test p = 0.002). It also beat the "
+              "pretrained DeepTFUS reproduction on all 10, though that one is scored at 256^3 (0.384 on its "
+              "full 597-field test set). More complex networks did not clearly help: the ensemble beat a single "
+              "network on all 10 heads but only by 0.005; the transformer and long-convolution networks stayed "
+              "inside its interval with three times the weights; JEPA, whose features partly collapsed, changed "
+              "little; the GAN was worse on all 10. The physics input, not the network type, made the difference.",
          lead="Results.")
-    body(doc, "The decision box turns the predicted field into an answer. Proposed rule: GO if the predicted "
-              "peak lies within 2 mm of the target, its pressure reaches the dose threshold, and the peak inside "
-              "the brain exceeds any hot spot on the bone. Otherwise RE-AIM. A third check uses the physics "
-              "input as a guard: where the network's correction to the linear model is unusually large, the "
-              "head is likely outside the training data and a k-Wave run is requested. The thresholds would be "
-              "set on the validation heads. This rule is designed but not yet implemented.",
-         lead="Exp. 2c, From prediction to decision (proposed).")
+    body(doc, "GO if the ensemble's peak lies within 2 mm of the target (the bowl's geometric focus) and not in "
+              "bone; UNSURE, asking for k-Wave, if the five networks' peaks are over 2 mm apart; else RE-AIM. "
+              "Scored against the same rule on the k-Wave field, it was right on 15 of 19 validation heads it "
+              "answered (1 unsure) and 4 of 4 test heads (6 unsure), where the networks' spread tracked their "
+              "real focus error (rank correlation 0.62). The k-Wave peak lies 2 to 19 mm from the geometric "
+              "focus on every test head, so no GO call could be tested. Dose and bone hot-spot checks are not "
+              "yet included.",
+         lead="Exp. 2c, From prediction to decision.")
     outcome(doc,
             "On unseen heads the physics-guided network beats both the linear model and the CT-only network on "
             "whole-field error and focus error. Achieved on 10 test fields: 0.222 vs 0.599 and 0.347; 1.9 vs "
-            "4.0 and 3.6 mm. Planned next: the decision rule agrees with k-Wave on GO / RE-AIM in at least 90% "
-            "of validation cases.",
+            "4.0 and 3.6 mm. The decision box agrees with k-Wave on GO / RE-AIM in at least 90% of the cases it "
+            "answers. Reached 19 of 23 (83%), with 7 sent to k-Wave.",
             "The physics input does not help, or helps on average but fails on some heads (Fig. 3 shows one), "
-            "or the decision rule flags too many cases for k-Wave to be useful.",
-            "Test on all 597 TFUScapes test fields at higher resolution; add uncertainty (several networks, "
-            "report their spread) so the box can say \"unsure\"; fine-tune on k-Wave runs for heads the guard "
-            "flags. If the prior still does not help, fall back to the CT-only network for the field.")
+            "or the decision box flags too many cases for k-Wave to be useful. Partly seen: 6 of 10 test "
+            "heads UNSURE, and 83% agreement, below the 90% target.",
+            "Test on all 597 TFUScapes test fields at higher resolution; set the thresholds on validation heads "
+            "and calibrate the ensemble's spread; aim at the k-Wave focus rather than the geometric one; fine-tune "
+            "on k-Wave runs for the heads the box marks unsure.")
 
     # ---- 5. Aim 3
     h1(doc, "5. AIM 3: LIVE GUIDANCE IN 3D SLICER")
@@ -411,28 +442,28 @@ def build():
     figure(doc, FIG / "slicer_live.png", "Figure 4. Live view in 3D Slicer (Aim 3).",
            "Slice views through the focus, the skull (cut open) and brain, and the 256 elements coloured by "
            "firing delay. The panel holds the pose sliders, the correction switches and the metrics MATLAB returns.",
-           width=4.3)
+           width=3.2)
     outcome(doc,
             "At least 5 updates per second while the operator drags the target, with the field and metrics "
             "matching the offline model. Achieved: about 10 per second; switching correction off reproduces "
             "Table 2.",
             "Slow or irregular redraws. In automated runs with the window in the background some redraws took "
             "half a second (about 2 updates per second); the cause was not found.",
-            "Run the 3D network on the GPU inside Slicer for the decision box (its speed there is not yet measured), "
+            "Run the decision-box network next to Slicer (49 ms per field on the laptop GPU), "
             "draw the field at lower resolution while dragging, and profile the redraw on a second machine.")
 
     # ---- 6. Conclusion
     h1(doc, "6. CONCLUSION AND FUTURE DIRECTIONS")
-    body(doc, "A linear delay-and-sum model, built from course ideas (delays, superposition, pole-zero "
-              "analysis, sampling), explains the two main skull effects, a moved and weakened focus, and "
-              "undoes the first. On its own it is not accurate enough on real heads. As an input to a 3D "
-              "network trained on k-Wave, it cut the network's error by a third and its focus error by half on "
-              "unseen skulls, with a network small enough to train on a laptop. Next we would score all 597 "
-              "TFUScapes test fields at full resolution, implement and calibrate the decision rule with an "
-              "uncertainty estimate, train on more of the dataset, and check the predictions against "
-              "hydrophone measurements through ex-vivo skulls [3]. Code: github.com/myreddyparthiv-code/"
-              "acoustic-beamforming. Simulation data and trained weights are not redistributed because of the "
-              "dataset's licence.")
+    body(doc, "A linear delay-and-sum model built from course ideas (delays, superposition, pole-zero analysis, "
+              "sampling) explains the two main skull effects, a moved and weakened focus, and undoes the first, "
+              "but alone it is not accurate on real heads. As the input to a 3D network trained on k-Wave it cut "
+              "the error by a third and the focus error by half on unseen skulls, on a laptop GPU. Larger designs "
+              "(transformer, long convolution, JEPA, energy-based, GAN) gave no clear further gain on 10 test "
+              "heads; an ensemble gave a small one plus the uncertainty the decision box uses. Next: all 597 "
+              "TFUScapes test fields at full resolution, a calibrated decision box, more training data, and "
+              "hydrophone checks through ex-vivo skulls [3].")
+    para(doc, "Code: github.com/myreddyparthiv-code/acoustic-beamforming (no data or weights: licence).",
+         align=WD_ALIGN_PARAGRAPH.LEFT)
 
     # ---- references
     h1(doc, "REFERENCES")
@@ -449,6 +480,9 @@ def build():
         "[10] Naftchi-Ardebili K, Singh K, et al. A deep-learning model for one-shot transcranial ultrasound simulation and phase aberration correction. Med Phys 2025. doi:10.1002/mp.70259",
         "[11] Srivastav V, Puel J, Vappou J, Van Houten E, et al. A skull-adaptive framework for AI-based 3D transcranial focused ultrasound simulation. arXiv:2505.12998, 2025 (TFUScapes dataset and DeepTFUS).",
         "[12] Cicek O, Abdulkadir A, et al. 3D U-Net: Learning dense volumetric segmentation from sparse annotation. MICCAI 2016. doi:10.1007/978-3-319-46723-8_49",
+        "[13] Assran M, Duval Q, Misra I, et al. Self-supervised learning from images with a joint-embedding predictive architecture. CVPR 2023:15619-29. arXiv:2301.08243",
+        "[14] Poli M, Massaroli S, Nguyen E, et al. Hyena hierarchy: Towards larger convolutional language models. ICML 2023. arXiv:2302.10866",
+        "[15] Gladstone A, Nanduru G, Islam MM, et al. Energy-based transformers are scalable learners and thinkers. arXiv:2507.02092, 2025.",
     ]:
         para(doc, ref, size=8.5, after=0)
 
