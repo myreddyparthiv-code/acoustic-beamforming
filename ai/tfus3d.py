@@ -306,9 +306,59 @@ class LongConvUNet3D(TxUNet3D):
         self.tx = nn.Sequential(*[LongConv3D(dim, self.grid) for _ in range(layers)])
 
 
+class EnergyTx3D(nn.Module):
+    """Energy-based transformer (EBT idea, Gladstone et al. 2025), for 3D fields.
+
+    The other networks map inputs -> field in one pass. This one learns a SCORE instead:
+    E(inputs, y) is low when the candidate field y fits the head and transducer. To predict, it
+    starts from our linear phase-screen field and walks downhill on E for a few steps:
+        y <- y - step * dE/dy
+    Training unrolls those steps and compares the final y with k-Wave, so the network learns an
+    energy whose downhill direction points toward k-Wave ("learning to optimise").
+    The energy is a conv-embedding transformer (same encoder as TxUNet3D, smaller) that sees the
+    inputs plus y, gives one number per 8^3 cell, and sums them. The gradient dE/dy comes back to
+    every voxel through the convolutions, so the update is full resolution.
+    The output head starts at zero, so before training dE/dy = 0 and the prediction IS the
+    linear model, as with the residual U-Net.
+    Cost: every step needs a forward and a backward pass, and training back-propagates through
+    those gradients (second derivatives), so it is slower and needs more memory than the others.
+    """
+
+    def __init__(self, inputs=("ct", "mask", "ff", "ps"), width=16, depth=4, dim=128, layers=4, heads=4,
+                 res=96, steps=2):
+        super().__init__()
+        self.inputs, self.steps = tuple(inputs), steps
+        self.enc = TxUNet3D(list(inputs) + ["y"], width, depth, False, dim, layers, heads, res)
+        self.enc.up, self.enc.merge, self.enc.proj_out, self.enc.out = None, None, None, None   # decoder unused
+        self.head = nn.Linear(dim, 1)
+        nn.init.zeros_(self.head.weight); nn.init.zeros_(self.head.bias)
+        self.log_step = nn.Parameter(torch.tensor(0.0))                  # learned step size, kept positive via exp
+
+    def energy(self, batch, y):
+        from torch.nn.attention import SDPBackend, sdpa_kernel
+        with sdpa_kernel(SDPBackend.MATH):                               # the fast attention kernels cannot do 2nd derivatives
+            t, _ = self.enc.encode({**batch, "y": y})
+        return self.head(t.float()).sum()                                # samples are independent, so one sum is fine
+
+    def forward(self, batch):
+        y = (batch["ps"] if "ps" in self.inputs else torch.zeros_like(batch["ct"])).detach().float()
+        with torch.enable_grad():                                        # needed even when evaluating under no_grad
+            for _ in range(self.steps):
+                if not y.requires_grad:
+                    y = y.requires_grad_(True)
+                g, = torch.autograd.grad(self.energy(batch, y), y, create_graph=self.training)
+                y = y - self.log_step.exp() * g
+                if not self.training:
+                    y = y.detach()
+        return y
+
+
 def build_net(cfg):
-    """The right network for a saved config: 'unet' (default), 'tx' or 'longconv'."""
+    """The right network for a saved config: 'unet' (default), 'tx', 'longconv' or 'ebt'."""
     arch = cfg.get("arch", "unet")
+    if arch == "ebt":
+        return EnergyTx3D(cfg["inputs"], cfg["width"], cfg["depth"], cfg["tx_dim"], cfg["tx_layers"],
+                          cfg["tx_heads"], cfg["res"], cfg.get("ebt_steps", 2))
     if arch == "longconv":
         return LongConvUNet3D(cfg["inputs"], cfg["width"], cfg["depth"], cfg["residual"],
                               cfg["tx_dim"], cfg["tx_layers"], cfg["res"])

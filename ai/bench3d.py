@@ -71,7 +71,7 @@ def main():
     device = "cpu" if args.cpu or not torch.cuda.is_available() else "cuda"
 
     # ---- which models exist
-    singles = [n for n in ("ct_mask", "prior_res", "prior_res_gan", "tx_scratch", "tx_jepa", "longconv") if (T.HERE / "runs3d" / n / "best.pt").exists()]
+    singles = [n for n in ("ct_mask", "prior_res", "prior_res_gan", "tx_scratch", "tx_jepa", "longconv", "ebt") if (T.HERE / "runs3d" / n / "best.pt").exists()]
     members = [n for n in ["prior_res"] + ["prior_res_s%d" % s for s in range(2, 6)]
                if (T.HERE / "runs3d" / n / "best.pt").exists()]
     nets = {n: load_run(n, device)[0] for n in sorted(set(singles + members))}
@@ -89,7 +89,8 @@ def main():
             out = {n: net(batch)[0, 0].float().cpu().numpy() for n, net in nets.items()}
         names = {"ct_mask": "U-Net, CT only", "prior_res": "U-Net + linear model", "prior_res_gan": "cGAN + linear model",
                  "tx_scratch": "Transformer U-Net + linear", "tx_jepa": "Transformer U-Net + linear, JEPA-pretrained",
-                 "longconv": "Long-conv U-Net + linear"}
+                 "longconv": "Long-conv U-Net + linear",
+                 "ebt": "Energy-based transformer"}
         for n in singles:
             preds[names[n]] = out[n]
         if len(members) > 1:

@@ -64,8 +64,9 @@ def main():
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--smoke", action="store_true", help="code check only: 2 epochs at 48^3 on the test files")
-    ap.add_argument("--arch", default="unet", choices=["unet", "tx", "longconv"],
-                    help="unet = convolutions only; tx = convolutional embedding + transformer at the 12^3 level; longconv = same, with FFT long convolutions instead of attention")
+    ap.add_argument("--arch", default="unet", choices=["unet", "tx", "longconv", "ebt"],
+                    help="unet = convolutions only; tx = convolutional embedding + transformer at the 12^3 level; longconv = same, with FFT long convolutions instead of attention; ebt = energy-based transformer")
+    ap.add_argument("--ebt-steps", type=int, default=2, help="gradient steps on the energy (EBT only)")
     ap.add_argument("--tx-dim", type=int, default=192)
     ap.add_argument("--tx-layers", type=int, default=6)
     ap.add_argument("--tx-heads", type=int, default=6)
@@ -94,7 +95,7 @@ def main():
 
     model = T.build_net(dict(arch=args.arch, inputs=args.inputs, width=args.width, depth=args.depth,
                              residual=args.residual, tx_dim=args.tx_dim, tx_layers=args.tx_layers,
-                             tx_heads=args.tx_heads, res=args.res)).to(device)
+                             tx_heads=args.tx_heads, res=args.res, ebt_steps=args.ebt_steps)).to(device)
     if args.init:
         # load only the encoder half (convolutions + transformer); the decoder starts fresh.
         # strict=False: names that are not in the file (the decoder) are simply left as they are.
@@ -117,7 +118,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     config = {k: getattr(args, k) for k in ("inputs", "residual", "res", "width", "depth", "epochs", "batch", "lr",
                                             "smoke", "seed", "gan", "adv_weight", "arch", "tx_dim",
-                                            "tx_layers", "tx_heads", "init")}
+                                            "tx_layers", "tx_heads", "init", "ebt_steps")}
     config.update(n_train=len(train), n_val=len(val))
     (out / "config.json").write_text(json.dumps(config, indent=1))
     log = open(out / "log.csv", "w", newline="")
