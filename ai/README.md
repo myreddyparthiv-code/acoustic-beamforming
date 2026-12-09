@@ -157,6 +157,20 @@ last two at 96³ and then scores them. Measured on the RTX 3050: 0.59 s per
 training step and 3.1 GB of GPU memory, so about 1.5 hours per network and 3
 hours for both. Close other GPU programs first (Laya leaves only about 2 GB free).
 
+### Two upgrades: an ensemble and a conditional GAN
+
+| File | What it does |
+|---|---|
+| `train3d.py --gan` | Conditional GAN (pix2pix style, in 3D): the U-Net is also trained to fool a small patch critic (`PatchCritic3D` in `tfus3d.py`, 171,000 weights) that tells k-Wave fields from predicted ones. Aim: sharper focal spots. 0.65 s per step at 96³, 3.1 GB of GPU memory. |
+| `train3d.py --seed N` | The same network from a different random start. Five of them form an ensemble. |
+| `eval3d.py --ensemble a b c` | Adds a row for the average of several networks. |
+| `decide3d.py` | The decision box. GO if the predicted peak is within 2 mm of the target and not in bone, otherwise RE-AIM; UNSURE (ask for k-Wave) when the ensemble members' peaks are more than 2 mm apart. Scored against the same rule applied to k-Wave, on the validation and test heads. |
+| `train3d_gan.cmd`, `train3d_ensemble.cmd` | Double-click launchers (about 1.5 h and 5.5 h). |
+
+The target is the bowl's geometric focus. In TFUScapes the k-Wave peak is often several
+millimetres from it, so k-Wave itself says RE-AIM for most heads with a 2 mm tolerance; try
+`decide3d.py --tol-mm 4` to see how the answer depends on that choice.
+
 ## Honest limits
 
 The data come from our own model of one skull. A network that scores 0.98

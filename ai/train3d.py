@@ -7,6 +7,8 @@ does it help to give the network OUR linear physics model as an extra input?
     python train3d.py --name ct_mask    --inputs ct mask              # plain: CT + where the transducer is
     python train3d.py --name prior      --inputs ct mask ff ps        # + free-field and phase-screen priors
     python train3d.py --name prior_res  --inputs ct mask ff ps --residual   # learn only the correction to the prior
+    python train3d.py --name prior_res_s2 --inputs ct mask ff ps --residual --seed 2      # one ensemble member
+    python train3d.py --name prior_res_gan --inputs ct mask ff ps --residual --gan       # conditional GAN version
     python train3d.py --help
 
 It trains on whatever train/val simulations have been downloaded (see download_external.py --train N).
@@ -60,6 +62,9 @@ def main():
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--smoke", action="store_true", help="code check only: 2 epochs at 48^3 on the test files")
+    ap.add_argument("--gan", action="store_true", help="conditional GAN: also train a patch critic and fool it")
+    ap.add_argument("--adv-weight", type=float, default=0.01,
+                    help="how much fooling the critic counts against the field loss (GAN only)")
     args = ap.parse_args()
     if args.smoke:
         args.res, args.epochs = 48, 2
@@ -83,10 +88,18 @@ def main():
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
     schedule = torch.optim.lr_scheduler.OneCycleLR(optimizer, max_lr=args.lr, total_steps=args.epochs * max(1, len(train) // args.batch))
     scaler = torch.amp.GradScaler(enabled=device == "cuda")     # mixed precision: 16-bit maths where safe, halves GPU memory
+    critic = None
+    if args.gan:
+        critic = T.PatchCritic3D(args.inputs).to(device)
+        opt_c = torch.optim.AdamW(critic.parameters(), lr=args.lr, betas=(0.5, 0.999))   # beta1 0.5: the usual GAN setting
+        scaler_c = torch.amp.GradScaler(enabled=device == "cuda")
+        bce = torch.nn.BCEWithLogitsLoss()                      # "real or fake?" as a yes/no score
+        print("Critic: %d weights, adversarial weight %g" % (sum(p.numel() for p in critic.parameters()), args.adv_weight))
 
     out = T.HERE / "runs3d" / args.name
     out.mkdir(parents=True, exist_ok=True)
-    config = {k: getattr(args, k) for k in ("inputs", "residual", "res", "width", "depth", "epochs", "batch", "lr", "smoke")}
+    config = {k: getattr(args, k) for k in ("inputs", "residual", "res", "width", "depth", "epochs", "batch", "lr",
+                                            "smoke", "seed", "gan", "adv_weight")}
     config.update(n_train=len(train), n_val=len(val))
     (out / "config.json").write_text(json.dumps(config, indent=1))
     log = open(out / "log.csv", "w", newline="")
@@ -101,7 +114,22 @@ def main():
             flip = [ax for ax in (2, 3, 4) if np.random.rand() < 0.5]
             batch = make_batch([train[j] for j in order[i:i + args.batch]], device, flip)
             with torch.autocast(device_type=device, enabled=device == "cuda"):
-                loss = T.field_loss(model(batch).float(), batch["p"])
+                pred = model(batch)
+                loss = T.field_loss(pred.float(), batch["p"])
+            if critic is not None:
+                # 1) teach the critic: k-Wave fields are "real" (1), the network's are "fake" (0).
+                #    detach() so this step does not change the U-Net.
+                with torch.autocast(device_type=device, enabled=device == "cuda"):
+                    real = critic(batch, batch["p"])
+                    fake = critic(batch, pred.detach())
+                    loss_c = bce(real.float(), torch.ones_like(real.float())) + bce(fake.float(), torch.zeros_like(fake.float()))
+                opt_c.zero_grad()
+                scaler_c.scale(loss_c).backward()
+                scaler_c.step(opt_c); scaler_c.update()
+                # 2) the U-Net also gets points for making the critic say "real".
+                with torch.autocast(device_type=device, enabled=device == "cuda"):
+                    judged = critic(batch, pred)
+                    loss = loss + args.adv_weight * bce(judged.float(), torch.ones_like(judged.float()))
             optimizer.zero_grad()
             scaler.scale(loss).backward()
             scaler.step(optimizer); scaler.update(); schedule.step()

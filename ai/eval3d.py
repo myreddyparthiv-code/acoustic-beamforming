@@ -51,6 +51,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--res", type=int, default=96, help="common grid for scoring")
     ap.add_argument("--runs", nargs="*", default=[], help="names of train3d.py runs to include")
+    ap.add_argument("--ensemble", nargs="*", default=[], help="run names to average into one 'ensemble' row")
     ap.add_argument("--no-baseline", action="store_true")
     ap.add_argument("--limit", type=int, default=0, help="only the first N test files")
     args = ap.parse_args()
@@ -63,6 +64,7 @@ def main():
 
     baseline = None if args.no_baseline else load_baseline()
     runs = {name: load_run(name, device) for name in args.runs}
+    members = [load_run(name, device)[0] for name in args.ensemble]
     table = {}                                                                  # row name -> list of per-sample metric dicts
     add = lambda row, m: table.setdefault(row, []).append(m)
 
@@ -91,6 +93,11 @@ def main():
             with torch.no_grad():
                 pred = model(batch)[0, 0].float().cpu().numpy()
             add(name + " (ours, trained)", T.score(pred, d["p"], R))
+        if members:
+            batch = {k: torch.from_numpy(d[k])[None, None].to(device) for k in T.INPUT_CHOICES}
+            with torch.no_grad():                               # average of the members' predictions
+                pred = np.mean([m(batch)[0, 0].float().cpu().numpy() for m in members], axis=0)
+            add("ensemble of %d (ours)" % len(members), T.score(pred, d["p"], R))
         print("  %2d/%d %s  %.0f s" % (n, len(files), T.sample_id(path), time.time() - t0), flush=True)
 
     print("\nMedian over %d test simulations (lower is better, except IoU):" % len(files))

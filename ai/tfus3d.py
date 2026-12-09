@@ -194,6 +194,30 @@ class UNet3D(nn.Module):
         return batch["ps"] + y if self.residual else y
 
 
+class PatchCritic3D(nn.Module):
+    """The "discriminator" of a conditional GAN (pix2pix style, in 3D).
+
+    It sees the network's inputs together with a pressure field and scores each small patch:
+    high = "looks like k-Wave", low = "looks made up". The U-Net is then also trained to fool it,
+    which pushes it toward sharp, realistic focal spots instead of blurry averages.
+    Three stride-2 convolutions: each output value judges a patch about 1/8 of the grid wide.
+    """
+
+    def __init__(self, inputs, width=16):
+        super().__init__()
+        self.inputs = tuple(inputs)
+        c = len(inputs) + 1                                                      # the inputs plus the field being judged
+        layers = []
+        for w in (width, 2 * width, 4 * width):
+            layers += [nn.Conv3d(c, w, 4, stride=2, padding=1), nn.GroupNorm(min(8, w), w), nn.LeakyReLU(0.2)]
+            c = w
+        layers.append(nn.Conv3d(c, 1, 3, padding=1))                             # one realism score per patch
+        self.net = nn.Sequential(*layers)
+
+    def forward(self, batch, field):
+        return self.net(torch.cat([batch[k] for k in self.inputs] + [field], dim=1))
+
+
 # ---------------------------------------------------------------- loss and metrics
 def field_loss(pred, target, alpha=5.0, grad_weight=0.1):
     """Weighted squared error + a penalty on wrong spatial gradients (DeepTFUS paper, Eq. 5).
