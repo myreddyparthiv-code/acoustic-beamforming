@@ -9,6 +9,8 @@ does it help to give the network OUR linear physics model as an extra input?
     python train3d.py --name prior_res  --inputs ct mask ff ps --residual   # learn only the correction to the prior
     python train3d.py --name prior_res_s2 --inputs ct mask ff ps --residual --seed 2      # one ensemble member
     python train3d.py --name prior_res_gan --inputs ct mask ff ps --residual --gan       # conditional GAN version
+    python train3d.py --name tx_scratch --inputs ct mask ff ps --residual --arch tx      # transformer, from scratch
+    python train3d.py --name tx_jepa --inputs ct mask ff ps --residual --arch tx --init runs3d/jepa/encoder.pt
     python train3d.py --help
 
 It trains on whatever train/val simulations have been downloaded (see download_external.py --train N).
@@ -62,6 +64,13 @@ def main():
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--smoke", action="store_true", help="code check only: 2 epochs at 48^3 on the test files")
+    ap.add_argument("--arch", default="unet", choices=["unet", "tx"],
+                    help="unet = convolutions only; tx = convolutional embedding + transformer at the 12^3 level")
+    ap.add_argument("--tx-dim", type=int, default=192)
+    ap.add_argument("--tx-layers", type=int, default=6)
+    ap.add_argument("--tx-heads", type=int, default=6)
+    ap.add_argument("--init", default=None,
+                    help="start the encoder from JEPA-pretrained weights (path to jepa3d.py's encoder.pt)")
     ap.add_argument("--gan", action="store_true", help="conditional GAN: also train a patch critic and fool it")
     ap.add_argument("--adv-weight", type=float, default=0.01,
                     help="how much fooling the critic counts against the field loss (GAN only)")
@@ -83,7 +92,15 @@ def main():
     train = load_all(train_files, args.res, device, "train")
     val = load_all(val_files, args.res, device, "val")
 
-    model = T.UNet3D(args.inputs, args.width, args.depth, args.residual).to(device)
+    model = T.build_net(dict(arch=args.arch, inputs=args.inputs, width=args.width, depth=args.depth,
+                             residual=args.residual, tx_dim=args.tx_dim, tx_layers=args.tx_layers,
+                             tx_heads=args.tx_heads, res=args.res)).to(device)
+    if args.init:
+        # load only the encoder half (convolutions + transformer); the decoder starts fresh.
+        # strict=False: names that are not in the file (the decoder) are simply left as they are.
+        state = torch.load(args.init, map_location="cpu")    # cpu first; load_state_dict copies to the GPU
+        missing, unexpected = model.load_state_dict(state, strict=False)
+        print("Encoder loaded from %s: %d tensors loaded, %d left fresh" % (args.init, len(state) - len(unexpected), len(missing)))
     print("Network: %d weights" % sum(p.numel() for p in model.parameters()))
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
     schedule = torch.optim.lr_scheduler.OneCycleLR(optimizer, max_lr=args.lr, total_steps=args.epochs * max(1, len(train) // args.batch))
@@ -99,7 +116,8 @@ def main():
     out = T.HERE / "runs3d" / args.name
     out.mkdir(parents=True, exist_ok=True)
     config = {k: getattr(args, k) for k in ("inputs", "residual", "res", "width", "depth", "epochs", "batch", "lr",
-                                            "smoke", "seed", "gan", "adv_weight")}
+                                            "smoke", "seed", "gan", "adv_weight", "arch", "tx_dim",
+                                            "tx_layers", "tx_heads", "init")}
     config.update(n_train=len(train), n_val=len(val))
     (out / "config.json").write_text(json.dumps(config, indent=1))
     log = open(out / "log.csv", "w", newline="")

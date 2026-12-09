@@ -194,6 +194,70 @@ class UNet3D(nn.Module):
         return batch["ps"] + y if self.residual else y
 
 
+class TxUNet3D(nn.Module):
+    """U-Net with a transformer at its coarsest level (the TransUNet idea, in 3D).
+
+    The convolution levels shrink 96^3 to 12^3. Each of those 12^3 = 1728 cells becomes a "token",
+    and transformer layers let every token look at every other one (self-attention), so a skull
+    patch on one side can affect the field on the other side in a single step. Convolutions only
+    see neighbours. The decoder is the U-Net's, with the same skip connections.
+    A pure transformer on 96^3 voxels would need far more than 6 GB, which is why the convolutions
+    shrink the volume first.
+
+    encode() is split out so JEPA pretraining (jepa3d.py) can train just this part.
+    """
+
+    def __init__(self, inputs=("ct", "mask"), width=16, depth=4, residual=False,
+                 dim=192, layers=6, heads=6, res=96):
+        super().__init__()
+        self.inputs, self.residual = tuple(inputs), bool(residual and "ps" in inputs)
+        widths = [width * 2 ** i for i in range(depth)]
+        self.grid = res // 2 ** (depth - 1)                                     # 12 at 96^3
+        self.dim = dim
+        self.down = nn.ModuleList(Block(a, b) for a, b in zip([len(inputs)] + widths[:-1], widths))
+        self.proj_in = nn.Conv3d(widths[-1], dim, 1)                            # features -> token vectors
+        self.pos = nn.Parameter(torch.randn(1, self.grid ** 3, dim) * 0.02)     # learned "where am I" for each token
+        layer = nn.TransformerEncoderLayer(dim, heads, 4 * dim, dropout=0.0, activation="gelu",
+                                           batch_first=True, norm_first=True)
+        self.tx = nn.TransformerEncoder(layer, layers, enable_nested_tensor=False)
+        self.norm = nn.LayerNorm(dim)
+        self.proj_out = nn.Conv3d(dim, widths[-1], 1)
+        self.up = nn.ModuleList(nn.ConvTranspose3d(b, a, 2, stride=2) for a, b in zip(widths[:-1], widths[1:]))
+        self.merge = nn.ModuleList(Block(2 * a, a) for a in widths[:-1])
+        self.out = nn.Conv3d(width, 1, 1)
+        if self.residual:
+            nn.init.zeros_(self.out.weight); nn.init.zeros_(self.out.bias)
+
+    def encode(self, batch, hide=None):
+        """Returns (tokens [B, 1728, dim], skip features). hide: [B,1,R,R,R] of 0/1, voxels to blank out."""
+        x = torch.cat([batch[k] for k in self.inputs], dim=1)
+        if hide is not None:
+            x = x * (1 - hide)
+        skips = []
+        for i, block in enumerate(self.down):
+            x = block(x if i == 0 else F.max_pool3d(x, 2))
+            skips.append(x)
+        t = self.proj_in(x).flatten(2).transpose(1, 2) + self.pos              # [B, C, g, g, g] -> [B, g^3, C]
+        return self.norm(self.tx(t)), skips
+
+    def forward(self, batch):
+        t, skips = self.encode(batch)
+        b, g = t.shape[0], self.grid
+        x = self.proj_out(t.transpose(1, 2).reshape(b, self.dim, g, g, g)) + skips[-1]
+        for i in reversed(range(len(self.up))):
+            x = self.merge[i](torch.cat([self.up[i](x), skips[i]], dim=1))
+        y = self.out(x)
+        return batch["ps"] + y if self.residual else y
+
+
+def build_net(cfg):
+    """The right network for a saved config (U-Net unless config says 'tx')."""
+    if cfg.get("arch", "unet") == "tx":
+        return TxUNet3D(cfg["inputs"], cfg["width"], cfg["depth"], cfg["residual"],
+                        cfg["tx_dim"], cfg["tx_layers"], cfg["tx_heads"], cfg["res"])
+    return UNet3D(cfg["inputs"], cfg["width"], cfg["depth"], cfg["residual"])
+
+
 class PatchCritic3D(nn.Module):
     """The "discriminator" of a conditional GAN (pix2pix style, in 3D).
 

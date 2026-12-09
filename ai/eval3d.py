@@ -42,7 +42,7 @@ def load_baseline():
 def load_run(name, device):
     folder = T.HERE / "runs3d" / name
     cfg = json.loads((folder / "config.json").read_text())
-    model = T.UNet3D(cfg["inputs"], cfg["width"], cfg["depth"], cfg["residual"])
+    model = T.build_net(cfg)                                    # U-Net or transformer U-Net, from the config
     model.load_state_dict(torch.load(folder / "best.pt", map_location="cpu", weights_only=True))
     return model.to(device).eval(), cfg
 
