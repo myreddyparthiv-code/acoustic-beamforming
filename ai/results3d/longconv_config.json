@@ -1,0 +1,26 @@
+{
+ "inputs": [
+  "ct",
+  "mask",
+  "ff",
+  "ps"
+ ],
+ "residual": true,
+ "res": 96,
+ "width": 16,
+ "depth": 4,
+ "epochs": 60,
+ "batch": 2,
+ "lr": 0.0005,
+ "smoke": false,
+ "seed": 1,
+ "gan": false,
+ "adv_weight": 0.01,
+ "arch": "longconv",
+ "tx_dim": 192,
+ "tx_layers": 6,
+ "tx_heads": 6,
+ "init": null,
+ "n_train": 255,
+ "n_val": 20
+}

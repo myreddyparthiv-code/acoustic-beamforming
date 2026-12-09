@@ -1,0 +1,25 @@
+model,relative_l2,relative_l2_lo,relative_l2_hi,focal_position_error_mm,focal_position_error_mm_lo,focal_position_error_mm_hi,focal_pressure_error,focal_pressure_error_lo,focal_pressure_error_hi,focal_iou_fwhm,focal_iou_fwhm_lo,focal_iou_fwhm_hi
+"Linear model, skull ignored",0.5927,0.5514,0.6999,6.9255,4.9776,13.2665,0.2441,0.1539,0.7618,0.3018,0.2465,0.4206
+"Linear model, phase screen",0.5986,0.5411,0.706,3.9852,0.9428,9.4281,0.0582,0.0175,0.6786,0.6241,0.3407,0.6487
+"U-Net, CT only",0.3467,0.3298,0.4353,3.633,2.3094,7.4187,0.4256,0.3692,0.4785,0.2362,0.1499,0.2907
+U-Net + linear model,0.2224,0.1877,0.2625,1.8856,0.6667,5.8012,0.0575,0.0258,0.286,0.6974,0.4242,0.7754
+cGAN + linear model,0.2662,0.2278,0.3002,3.8944,0.0,10.4987,0.1022,0.0355,0.3505,0.6948,0.4823,0.7413
+Transformer U-Net + linear,0.2358,0.1927,0.2564,1.8856,0.0,6.5997,0.0325,0.0241,0.2658,0.7071,0.4588,0.7524
+"Transformer U-Net + linear, JEPA-pretrained",0.2318,0.2028,0.2753,1.8856,0.0,9.4281,0.0653,0.0167,0.3566,0.6848,0.4949,0.7619
+Long-conv U-Net + linear,0.2211,0.1899,0.241,1.8856,0.9428,5.4757,0.0613,0.0178,0.3318,0.7226,0.4813,0.7823
+Ensemble of 5 (U-Net + linear),0.2166,0.1837,0.2428,2.0975,0.0,5.9628,0.0564,0.027,0.3095,0.7206,0.496,0.7792
+DeepTFUS pretrained (256^3),0.4103,0.3732,0.4889,4.5379,4.1031,8.0777,0.5664,0.4445,0.6386,0.1094,0.0883,0.1879
+
+speed,seconds_per_field,peak_gpu_MB
+Linear model (both fields),1.4377,1048
+network ct_mask,0.0490,635
+network longconv,0.0716,637
+network prior_res,0.0493,635
+network prior_res_gan,0.0492,635
+network prior_res_s2,0.0492,635
+network prior_res_s3,0.0494,635
+network prior_res_s4,0.0493,635
+network prior_res_s5,0.0492,635
+network tx_jepa,0.0637,637
+network tx_scratch,0.0637,637
+DeepTFUS pretrained (256^3),7.0478,12705
