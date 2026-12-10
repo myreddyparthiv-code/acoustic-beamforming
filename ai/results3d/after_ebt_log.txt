@@ -1,0 +1,136 @@
+START Wed 12/09/2026 14:52:23.22 
+Device cuda | 255 train, 20 val simulations | 96^3 | inputs ['ct', 'mask', 'ff', 'ps']
+  train: 10/255 prepared
+  train: 20/255 prepared
+  train: 30/255 prepared
+  train: 40/255 prepared
+  train: 50/255 prepared
+  train: 60/255 prepared
+  train: 70/255 prepared
+  train: 80/255 prepared
+  train: 90/255 prepared
+  train: 100/255 prepared
+  train: 110/255 prepared
+  train: 120/255 prepared
+  train: 130/255 prepared
+  train: 140/255 prepared
+  train: 150/255 prepared
+  train: 160/255 prepared
+  train: 170/255 prepared
+  train: 180/255 prepared
+  train: 190/255 prepared
+  train: 200/255 prepared
+  train: 210/255 prepared
+  train: 220/255 prepared
+  train: 230/255 prepared
+  train: 240/255 prepared
+  train: 250/255 prepared
+  train: 255/255 prepared
+  val: 10/20 prepared
+  val: 20/20 prepared
+Network: 1912594 weights
+epoch   1  loss 0.0015  val rel-L2 0.456  focus error 1.6 mm  (1063 s)
+epoch   5  loss 0.0008  val rel-L2 0.310  focus error 1.9 mm  (4599 s)
+epoch  10  loss 0.0006  val rel-L2 0.252  focus error 1.9 mm  (9020 s)
+epoch  15  loss 0.0005  val rel-L2 0.260  focus error 1.9 mm  (13455 s)
+epoch  20  loss 0.0005  val rel-L2 0.236  focus error 0.0 mm  (17890 s)
+epoch  25  loss 0.0005  val rel-L2 0.232  focus error 0.7 mm  (22346 s)
+epoch  30  loss 0.0005  val rel-L2 0.225  focus error 0.0 mm  (26803 s)
+Best validation rel-L2 0.225. Saved C:\Users\DELL\beamforming-check\ai\runs3d\ebt
+STEP ebt exit 0 22:19:27.50 
+10 test simulations, scored at 96^3 (1.33 mm voxels)
+   1/10 A00033747_exp_0  20 s
+   2/10 A00033747_exp_1  16 s
+   3/10 A00034854_exp_0  14 s
+   4/10 A00034854_exp_1  13 s
+   5/10 A00038642_exp_0  14 s
+   6/10 A00038642_exp_1  15 s
+   7/10 A00039391_exp_0  15 s
+   8/10 A00039391_exp_1  15 s
+   9/10 A00039431_exp_0  15 s
+  10/10 A00039431_exp_1  15 s
+
+Median over 10 test simulations (lower is better, except IoU):
+model                                rel L2   focus mm  peak err   p@focus      IoU
+free field (ours, no skull)           0.593       6.93     0.000     0.244    0.302
+phase screen (ours, linear)           0.599       3.99     0.000     0.058    0.624
+deeptfus-base at 256^3 (native)       0.410       4.54     0.238     0.567    0.110
+deeptfus-base (pretrained)            0.513       6.97     0.000     0.429    0.111
+prior_res (ours, trained)             0.222       1.89     0.016     0.057    0.697
+ct_mask (ours, trained)               0.347       3.63     0.205     0.426    0.236
+prior_res_gan (ours, trained)         0.266       3.89     0.039     0.102    0.695
+tx_scratch (ours, trained)            0.236       1.89     0.017     0.032    0.707
+tx_jepa (ours, trained)               0.232       1.89     0.032     0.065    0.685
+longconv (ours, trained)              0.221       1.89     0.017     0.061    0.723
+ebt (ours, trained)                   0.248       4.61     0.024     0.049    0.671
+ensemble of 5 (ours)                  0.217       2.10     0.019     0.056    0.721
+Saved C:\Users\DELL\beamforming-check\ai\runs3d\comparison.csv
+STEP eval exit 0 22:22:11.46 
+Device cuda | networks: ct_mask, ebt, longconv, prior_res, prior_res_gan, prior_res_s2, prior_res_s3, prior_res_s4, prior_res_s5, tx_jepa, tx_scratch | ensemble of 5 | DeepTFUS: yes
+  scored A00033747_exp_0
+  scored A00033747_exp_1
+  scored A00034854_exp_0
+  scored A00034854_exp_1
+  scored A00038642_exp_0
+  scored A00038642_exp_1
+  scored A00039391_exp_0
+  scored A00039391_exp_1
+  scored A00039431_exp_0
+  scored A00039431_exp_1
+
+Accuracy on 10 test heads: median [95% bootstrap interval]
+model                              relative L2            focus error (mm)       pressure err @focus    focal IoU             
+Linear model, skull ignored        0.593 [0.551, 0.700]   6.925 [4.978, 13.266]  0.244 [0.154, 0.762]   0.302 [0.246, 0.421]  
+Linear model, phase screen         0.599 [0.541, 0.706]   3.985 [0.943, 9.428]   0.058 [0.017, 0.679]   0.624 [0.341, 0.649]  
+U-Net, CT only                     0.347 [0.330, 0.435]   3.633 [2.309, 7.419]   0.426 [0.369, 0.479]   0.236 [0.150, 0.291]  
+U-Net + linear model               0.222 [0.188, 0.263]   1.886 [0.667, 5.801]   0.057 [0.026, 0.286]   0.697 [0.424, 0.775]  
+cGAN + linear model                0.266 [0.228, 0.300]   3.894 [0.000, 10.499]  0.102 [0.035, 0.351]   0.695 [0.482, 0.741]  
+Transformer U-Net + linear         0.236 [0.193, 0.256]   1.886 [0.000, 6.600]   0.032 [0.024, 0.266]   0.707 [0.459, 0.752]  
+Transformer U-Net + linear, JEPA-pretrained 0.232 [0.203, 0.275]   1.886 [0.000, 9.428]   0.065 [0.017, 0.357]   0.685 [0.495, 0.762]  
+Long-conv U-Net + linear           0.221 [0.190, 0.241]   1.886 [0.943, 5.476]   0.061 [0.018, 0.332]   0.723 [0.481, 0.782]  
+Energy-based transformer           0.248 [0.216, 0.269]   4.615 [1.333, 7.980]   0.049 [0.037, 0.263]   0.671 [0.465, 0.722]  
+Ensemble of 5 (U-Net + linear)     0.217 [0.184, 0.243]   2.098 [0.000, 5.963]   0.056 [0.027, 0.309]   0.721 [0.496, 0.779]  
+DeepTFUS pretrained (256^3)        0.410 [0.373, 0.489]   4.538 [4.103, 8.078]   0.566 [0.444, 0.639]   0.109 [0.088, 0.188]  
+
+Head-to-head: wins / losses for the row model against each other model (p = sign test)
+  metric: relative_l2
+    U-Net + linear model     vs Linear model, skull ignored        10 wins,  0 losses   p = 0.002
+    U-Net + linear model     vs Linear model, phase screen         10 wins,  0 losses   p = 0.002
+    U-Net + linear model     vs U-Net, CT only                     10 wins,  0 losses   p = 0.002
+    U-Net + linear model     vs cGAN + linear model                10 wins,  0 losses   p = 0.002
+    U-Net + linear model     vs Transformer U-Net + linear          7 wins,  3 losses   p = 0.344
+    U-Net + linear model     vs Transformer U-Net + linear, JEPA-pretrained  9 wins,  1 losses   p = 0.021
+    U-Net + linear model     vs Long-conv U-Net + linear            4 wins,  6 losses   p = 0.754
+    U-Net + linear model     vs Energy-based transformer            9 wins,  1 losses   p = 0.021
+    U-Net + linear model     vs Ensemble of 5 (U-Net + linear)      0 wins, 10 losses   p = 0.002
+    U-Net + linear model     vs DeepTFUS pretrained (256^3)        10 wins,  0 losses   p = 0.002
+  metric: focal_position_error_mm
+    U-Net + linear model     vs Linear model, skull ignored         9 wins,  0 losses   p = 0.004
+    U-Net + linear model     vs Linear model, phase screen          4 wins,  2 losses   p = 0.688
+    U-Net + linear model     vs U-Net, CT only                      7 wins,  3 losses   p = 0.344
+    U-Net + linear model     vs cGAN + linear model                 5 wins,  3 losses   p = 0.727
+    U-Net + linear model     vs Transformer U-Net + linear          2 wins,  3 losses   p = 1.000
+    U-Net + linear model     vs Transformer U-Net + linear, JEPA-pretrained  2 wins,  2 losses   p = 1.000
+    U-Net + linear model     vs Long-conv U-Net + linear            2 wins,  1 losses   p = 1.000
+    U-Net + linear model     vs Energy-based transformer            6 wins,  0 losses   p = 0.031
+    U-Net + linear model     vs Ensemble of 5 (U-Net + linear)      3 wins,  4 losses   p = 1.000
+    U-Net + linear model     vs DeepTFUS pretrained (256^3)         7 wins,  3 losses   p = 0.344
+
+Speed per field on cuda (after warm-up)
+  Linear model (both fields)           1437.7 ms   peak GPU 1065 MB
+  network ct_mask                        48.9 ms   peak GPU 652 MB
+  network ebt                           171.2 ms   peak GPU 1133 MB
+  network longconv                       71.7 ms   peak GPU 654 MB
+  network prior_res                      49.1 ms   peak GPU 652 MB
+  network prior_res_gan                  49.2 ms   peak GPU 652 MB
+  network prior_res_s2                   49.0 ms   peak GPU 652 MB
+  network prior_res_s3                   49.1 ms   peak GPU 652 MB
+  network prior_res_s4                   49.2 ms   peak GPU 652 MB
+  network prior_res_s5                   49.1 ms   peak GPU 652 MB
+  network tx_jepa                        64.0 ms   peak GPU 653 MB
+  network tx_scratch                     63.8 ms   peak GPU 653 MB
+  DeepTFUS pretrained (256^3)          7320.4 ms   peak GPU 12721 MB
+  (A U-Net row is the network only; with the linear-model inputs add the first row.)
+
+Saved C:\Users\DELL\beamforming-check\ai\runs3d\bench_per_head.csv and C:\Users\DELL\beamforming-check\ai\runs3d\bench_summary.csv
+STEP bench exit 0 22:24:27.58 

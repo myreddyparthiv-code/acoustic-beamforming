@@ -7,19 +7,21 @@ cGAN + linear model,0.2662,0.2278,0.3002,3.8944,0.0,10.4987,0.1022,0.0355,0.3505
 Transformer U-Net + linear,0.2358,0.1927,0.2564,1.8856,0.0,6.5997,0.0325,0.0241,0.2658,0.7071,0.4588,0.7524
 "Transformer U-Net + linear, JEPA-pretrained",0.2318,0.2028,0.2753,1.8856,0.0,9.4281,0.0653,0.0167,0.3566,0.6848,0.4949,0.7619
 Long-conv U-Net + linear,0.2211,0.1899,0.241,1.8856,0.9428,5.4757,0.0613,0.0178,0.3318,0.7226,0.4813,0.7823
+Energy-based transformer,0.2479,0.2157,0.2693,4.6148,1.3333,7.98,0.0492,0.0369,0.2635,0.6711,0.465,0.7215
 Ensemble of 5 (U-Net + linear),0.2166,0.1837,0.2428,2.0975,0.0,5.9628,0.0564,0.027,0.3095,0.7206,0.496,0.7792
 DeepTFUS pretrained (256^3),0.4103,0.3732,0.4889,4.5379,4.1031,8.0777,0.5664,0.4445,0.6386,0.1094,0.0883,0.1879
 
 speed,seconds_per_field,peak_gpu_MB
-Linear model (both fields),1.4377,1048
-network ct_mask,0.0490,635
-network longconv,0.0716,637
-network prior_res,0.0493,635
-network prior_res_gan,0.0492,635
-network prior_res_s2,0.0492,635
-network prior_res_s3,0.0494,635
-network prior_res_s4,0.0493,635
-network prior_res_s5,0.0492,635
-network tx_jepa,0.0637,637
-network tx_scratch,0.0637,637
-DeepTFUS pretrained (256^3),7.0478,12705
+Linear model (both fields),1.4377,1065
+network ct_mask,0.0489,652
+network ebt,0.1712,1133
+network longconv,0.0717,654
+network prior_res,0.0491,652
+network prior_res_gan,0.0492,652
+network prior_res_s2,0.0490,652
+network prior_res_s3,0.0491,652
+network prior_res_s4,0.0492,652
+network prior_res_s5,0.0491,652
+network tx_jepa,0.0640,653
+network tx_scratch,0.0638,653
+DeepTFUS pretrained (256^3),7.3204,12721

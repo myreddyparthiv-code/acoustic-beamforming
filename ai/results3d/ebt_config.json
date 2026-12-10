@@ -1,0 +1,27 @@
+{
+ "inputs": [
+  "ct",
+  "mask",
+  "ff",
+  "ps"
+ ],
+ "residual": false,
+ "res": 96,
+ "width": 16,
+ "depth": 4,
+ "epochs": 30,
+ "batch": 1,
+ "lr": 0.0005,
+ "smoke": false,
+ "seed": 1,
+ "gan": false,
+ "adv_weight": 0.01,
+ "arch": "ebt",
+ "tx_dim": 128,
+ "tx_layers": 4,
+ "tx_heads": 4,
+ "init": null,
+ "ebt_steps": 2,
+ "n_train": 255,
+ "n_val": 20
+}
