@@ -408,7 +408,8 @@ def build():
               "full 597-field test set). More complex networks did not clearly help: the ensemble beat a single "
               "network on all 10 heads but only by 0.005; the transformer and long-convolution networks stayed "
               "inside its interval with three times the weights; JEPA, whose features partly collapsed, changed "
-              "little; the GAN was worse on all 10. The physics input, not the network type, made the difference.",
+              "little; the energy-based transformer was worse on 9 of 10 (0.248, focus 4.6 mm) and 3.5 times "
+              "slower; the GAN was worse on all 10. The physics input, not the network type, made the difference.",
          lead="Results.")
     body(doc, "GO if the ensemble's peak lies within 2 mm of the target (the bowl's geometric focus) and not in "
               "bone; UNSURE, asking for k-Wave, if the five networks' peaks are over 2 mm apart; else RE-AIM. "
