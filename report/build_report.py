@@ -250,11 +250,8 @@ def build():
               "field from CT [11]. These networks learn everything from data. They need thousands of "
               "simulations, give no reason for their answer, and offer no warning when a new head falls "
               "outside what they have seen.")
-    body(doc, "Public data now make a fair test possible on a student budget. The benchmark skull of [1] gives "
-              "a real head shape with agreed bone properties. TFUScapes [11] releases its k-Wave fields with "
-              "fixed training, validation and test splits by person, and an independent group has released "
-              "pretrained DeepTFUS weights, so a new method can be scored on the same heads with the same "
-              "metric code. That is what this project does.")
+    body(doc, "Public data make a fair test possible on a student budget: a benchmark skull [1], and TFUScapes "
+              "[11] k-Wave fields with fixed person-level splits and released DeepTFUS weights.")
     body(doc, "A phased-array transducer is a spatial filter, and the tools of this course describe it "
               "directly. Each element is delayed so that its wave reaches the target with the others: "
               "delay-and-sum beamforming [5], the same operation we first built for a four-microphone array, "
@@ -318,17 +315,18 @@ def build():
               "(0.07 mm) and raises the peak to 0.50 MPa (Fig. 2, Table 2), equal to the sum of the element "
               "contributions, so no timing change can do better. The rest was reflected or absorbed by bone.",
          lead="Results.")
-    body(doc, "The same delays analysed as polynomials give design rules that the 3D model then confirmed. "
-              "Array zeros on the unit circle are beam nulls. Element spacing beyond half a wavelength wraps "
-              "the visible arc past z = 1, which is a grating lobe: a regular grid at our 10 mm spacing has one "
-              "8.3 dB below the focus, while the spiral keeps everything 10 mm from the focus below -27.9 dB. "
-              "Rounding the delays to a clock of rate fs leaves sinc(f0/fs) of the focal pressure: 0.902 "
-              "simulated against 0.900 predicted at 2 MHz, so a 10 MHz clock suffices.",
+    body(doc, "A delay is the system z^-D, so a row of M elements with weights w_m is the FIR filter "
+              "sum w_m z^m, read on the unit circle at z = exp(j psi), psi = 2 pi (d/lambda)(sin theta - sin "
+              "theta_0). Its zeros are the beam's nulls, and real angles reach an arc 2d/lambda turns long "
+              "(Fig. 3). Past half a wavelength the arc wraps past z = 1 again: a grating lobe. A regular grid "
+              "at our 10 mm spacing has one 8.3 dB below the focus; the sunflower spiral keeps everything 10 mm "
+              "from the focus below -27.9 dB. Rounding delays to a clock fs leaves sinc(f0/fs) of the focal "
+              "pressure: 0.902 simulated against 0.900 predicted at 2 MHz, so a 10 MHz clock suffices.",
          lead="z-plane analysis.")
     figure(doc, FIG / "fus3d_field.png", "Figure 2. Pressure field through the skull (Aim 1).",
            "(A) Plain focusing law. (B) With skull correction. Three slices through the target and a 3D view of "
            "the elements. Colour is pressure in dB relative to the corrected peak; the cross marks the target "
-           "and the star the focus. White lines are the bone surfaces.", width=5.2)
+           "and the star the focus. White lines are the bone surfaces.", width=4.2)
     para(doc, "Table 2. Focus metrics (1 mm grid; pressures scaled to 1 MPa at the focus in water).",
          size=9.5, bold=True, before=2, after=1).paragraph_format.keep_with_next = True
     table(doc, [
@@ -337,42 +335,42 @@ def build():
         ["Skull, no correction", "0.33", "1.24", "3.9 x 3.7 x 15.0", "3.7", "0.47"],
         ["Skull, corrected", "0.50", "0.07", "3.3 x 3.0 x 13.2", "8.3", "0.70"],
     ], [1.9, 1.0, 1.3, 1.5, 1.1, 0.7], size=9)
+    figure(doc, FIG / "dsp_zplane_array.png", "Figure 3. The array as an FIR filter (z-plane analysis, Aim 1).",
+           "Top: zeros (o) of the array polynomial, poles (x) at the origin, and the arc of the unit circle that "
+           "real angles reach (blue). Bottom: the beam pattern; each zero on the arc is a null. (A) 8 elements at "
+           "lambda/2. (B) At 2 lambda the arc wraps four times, so the main lobe repeats (grating lobes). (C) "
+           "Chebyshev weights hold side lobes at -30 dB. (D) Our first 4-microphone array: its arc reaches no "
+           "zero, so a 600 Hz interferer at -40 degrees loses only 1.4 dB. From matlab/dsp_zplane_analysis.m.",
+           width=5.2)
     outcome(doc,
             "The free-field model matches O'Neil within 0.1 mm, the bone formula matches k-Wave, and correction "
             "returns the focus to within 0.5 mm of the target. Achieved: 0.06 mm, 0.02 / 6 degrees, 0.07 mm.",
-            "The model disagrees with k-Wave on a real 3D skull, for example because bending of the beam, shear "
-            "waves or layered bone matter more than a per-element plate allows. On TFUScapes heads (Aim 2) our "
-            "linear model alone misses the k-Wave focus by 4.0 mm (median), so this is partly what happened.",
+            "The model disagrees with k-Wave on real skulls (refraction, shear waves, layered bone). Partly seen: "
+            "on TFUScapes heads it misses the k-Wave focus by 4.0 mm (median).",
             "Keep the linear model as an input and let a network learn what it misses (Aim 2). Next steps on "
             "the physics side: bone density from CT, shear waves, and a whole-skull 3D k-Wave comparison.")
 
     # ---- 4. Aim 2
     h1(doc, "4. AIM 2: A PHYSICS-GUIDED DEEP-LEARNING DECISION BOX")
-    body(doc, "A network that learns everything from data has to rediscover wave physics. Giving it our "
-              "linear model's field, and asking only for the difference to k-Wave, should need less data and "
-              "fail less badly.", lead="Rationale.")
-    body(doc, "First, a small fully connected network (3 x 256 units) learned the per-element skull time shift "
-              "from geometry, trained on our own model of the benchmark skull. On 200 unseen transducer "
-              "set-ups its delays gave a median of 97% (worst 84%) of the pressure that the exact correction "
-              "gives, against 64% (worst 11%) uncorrected. With 3,700 training set-ups this rose to 98% (worst "
-              "93%). This showed the correction is learnable, but only for our model of one skull.",
+    body(doc, "A network that learns everything from data must rediscover wave physics; given our linear "
+              "field, it only has to learn the difference to k-Wave.", lead="Rationale.")
+    body(doc, "A small fully connected network (3 x 256 units), trained on our model of the benchmark skull, "
+              "learned each element's skull time shift: on 200 unseen set-ups its delays gave a median 97% "
+              "(worst 84%) of the exactly corrected pressure, against 64% (worst 11%) uncorrected. The correction "
+              "is learnable, but here only for our model of one skull.",
          lead="Exp. 2a, Learning the skull correction.")
-    body(doc, "To learn from a full-wave solver and many heads, we put our model onto the TFUScapes geometry: "
-              "2,000 points of each transducer surface act as in-phase sources, each with a straight-ray skull "
-              "time shift and loss taken from the CT (the paper's HU-to-sound-speed mapping). This gives two "
-              "fields, without and with skull (\"phase screen\"). A 3D U-Net [12] with four levels and 1.4 M "
-              "weights takes four volumes at 96^3 (1.33 mm voxels): CT, transducer surface and the two linear "
-              "fields. In the residual version it outputs a correction added to the phase-screen field and "
-              "starts training exactly at our model. The loss is the DeepTFUS loss [11]: squared error "
-              "weighted toward the focus plus a gradient term. A twin network got CT and transducer only. Each "
-              "trained for 60 epochs (82 min on a laptop RTX 3050). Training, validation and test heads were "
-              "different people. The test fields were scored against k-Wave with the same metric code as the "
-              "DeepTFUS reproduction, next to its pretrained weights. We then tried more complex networks with "
-              "the same inputs, data and loss: an ensemble of five U-Nets; a conditional GAN (a 3D critic the "
-              "U-Net learns to fool); a transformer on a 12^3 grid of convolutional features; the same "
-              "transformer pretrained with JEPA [13] (predicting features of hidden blocks, no k-Wave needed); a "
-              "long-convolution network [14] (grid-wide FFT filters, a learned LTI system per channel); and an "
-              "energy-based transformer [15] (two learned gradient steps on a fit score, from the linear field).",
+    body(doc, "We put our model onto the TFUScapes geometry: 2,000 points of each transducer surface act as "
+              "in-phase sources with straight-ray skull time shifts and losses from the CT, giving a free-field "
+              "and a \"phase screen\" field. A 3D U-Net [12] (four levels, 1.4 M weights) takes CT, transducer "
+              "surface and both linear fields at 96^3 (1.33 mm voxels) and outputs a correction added to the "
+              "phase-screen field, so it starts at our model; a twin gets CT and transducer only. Loss and "
+              "metrics are those of DeepTFUS [11]; 60 epochs take 82 min on a laptop RTX 3050; training, "
+              "validation and test heads are different people. With the same inputs, data and loss we also "
+              "tried: an ensemble of five U-Nets; a conditional GAN (a 3D critic the U-Net learns to fool); a "
+              "transformer on a 12^3 grid of convolutional features, also pretrained with JEPA [13] (predicting "
+              "features of hidden blocks, no k-Wave needed); a long-convolution network [14] (grid-wide FFT "
+              "filters, a learned LTI system per channel); and an energy-based transformer [15] (two learned "
+              "gradient steps on a fit score, from the linear field).",
          lead="Exp. 2b, A 3D field network trained on k-Wave.")
     para(doc, "Table 3. 3D field prediction on 10 unseen test simulations (5 skulls): medians, with a 95% bootstrap interval for the error.",
          size=9.5, bold=True, before=2, after=1).paragraph_format.keep_with_next = True
@@ -399,9 +397,9 @@ def build():
                          "%.1f mm" % r["focal_position_error_mm"], "%.2f" % r["focal_pressure_error"],
                          "%.2f" % r["focal_iou_fwhm"]])
     table(doc, rows, [2.5, 1.45, 1.1, 1.3, 1.15], size=8.5)
-    figure(doc, FIG / "nn3d_compare.png", "Figure 3. One unseen test head, slice through the k-Wave focus.",
+    figure(doc, FIG / "nn3d_compare.png", "Figure 4. One unseen test head, slice through the k-Wave focus.",
            "CT in grey, pressure (each scaled to its own peak) in colour. Here the CT-only network places the "
-           "peak closer (1.9 against 5.7 mm), though over all 10 heads the physics-guided one is better. Data: [11].")
+           "peak closer (1.9 against 5.7 mm), though over all 10 heads the physics-guided one is better. Data: [11].", width=6.0)
     body(doc, "Given our model as input, the network's whole-field error fell from 0.347 to 0.222 and its focus "
               "error from 3.6 to 1.9 mm, better on all 10 test heads (sign test p = 0.002). It also beat the "
               "pretrained DeepTFUS reproduction on all 10, though that one is scored at 256^3 (0.384 on its "
@@ -415,35 +413,32 @@ def build():
               "bone; UNSURE, asking for k-Wave, if the five networks' peaks are over 2 mm apart; else RE-AIM. "
               "Scored against the same rule on the k-Wave field, it was right on 15 of 19 validation heads it "
               "answered (1 unsure) and 4 of 4 test heads (6 unsure), where the networks' spread tracked their "
-              "real focus error (rank correlation 0.62). The k-Wave peak lies 2 to 19 mm from the geometric "
-              "focus on every test head, so no GO call could be tested. Dose and bone hot-spot checks are not "
-              "yet included.",
+              "real focus error (rank correlation 0.62). k-Wave's peak lies 2 to 19 mm from the geometric focus "
+              "on every test head, so no GO call could be tested. Dose and bone hot-spot checks are not included.",
          lead="Exp. 2c, From prediction to decision.")
     outcome(doc,
             "On unseen heads the physics-guided network beats both the linear model and the CT-only network on "
             "whole-field error and focus error. Achieved on 10 test fields: 0.222 vs 0.599 and 0.347; 1.9 vs "
             "4.0 and 3.6 mm. The decision box agrees with k-Wave on GO / RE-AIM in at least 90% of the cases it "
             "answers. Reached 19 of 23 (83%), with 7 sent to k-Wave.",
-            "The physics input does not help, or helps on average but fails on some heads (Fig. 3 shows one), "
+            "The physics input does not help, or fails on some heads (Fig. 4 shows one), "
             "or the decision box flags too many cases for k-Wave to be useful. Partly seen: 6 of 10 test "
             "heads UNSURE, and 83% agreement, below the 90% target.",
-            "Test on all 597 TFUScapes test fields at higher resolution; set the thresholds on validation heads "
-            "and calibrate the ensemble's spread; aim at the k-Wave focus rather than the geometric one; fine-tune "
-            "on k-Wave runs for the heads the box marks unsure.")
+            "All 597 test fields at higher resolution; thresholds set on validation heads; aim at the k-Wave "
+            "focus, not the geometric one; fine-tune on k-Wave runs for heads marked unsure.")
 
     # ---- 5. Aim 3
     h1(doc, "5. AIM 3: LIVE GUIDANCE IN 3D SLICER")
-    body(doc, "MATLAB and 3D Slicer exchange three small files, so no extension is needed. Slicer sends the "
-              "pose, target and correction settings; MATLAB answers with a 45 x 45 x 76 pressure grid and the "
-              "focus metrics (Fig. 4). MATLAB needs 40 to 60 ms per answer and Slicer about 45 ms to draw it, "
-              "about ten updates per second. A switch selects the skull correction from the ray tracer or from "
-              "the network of Exp. 2a (0.49 against 0.50 MPa at the demo pose). A second scene shows the 3D "
-              "networks of Exp. 2b beside k-Wave on any TFUScapes test head.",
+    body(doc, "MATLAB and 3D Slicer exchange three small files (no extension needed): pose, target and "
+              "settings one way, a 45 x 45 x 76 pressure grid and focus metrics back (Fig. 5). MATLAB takes 40 to "
+              "60 ms and Slicer about 45 ms to draw, about ten updates per second. A switch selects the skull "
+              "correction from the ray tracer or the Exp. 2a network (0.49 against 0.50 MPa at the demo pose); a "
+              "second scene shows the Exp. 2b networks beside k-Wave on any test head.",
          lead="Approach and results.")
-    figure(doc, FIG / "slicer_live.png", "Figure 4. Live view in 3D Slicer (Aim 3).",
+    figure(doc, FIG / "slicer_live.png", "Figure 5. Live view in 3D Slicer (Aim 3).",
            "Slice views through the focus, the skull (cut open) and brain, and the 256 elements coloured by "
            "firing delay. The panel holds the pose sliders, the correction switches and the metrics MATLAB returns.",
-           width=3.2)
+           width=2.8)
     outcome(doc,
             "At least 5 updates per second while the operator drags the target, with the field and metrics "
             "matching the offline model. Achieved: about 10 per second; switching correction off reproduces "
@@ -458,9 +453,8 @@ def build():
     body(doc, "A linear delay-and-sum model built from course ideas (delays, superposition, pole-zero analysis, "
               "sampling) explains the two main skull effects, a moved and weakened focus, and undoes the first, "
               "but alone it is not accurate on real heads. As the input to a 3D network trained on k-Wave it cut "
-              "the error by a third and the focus error by half on unseen skulls, on a laptop GPU. Larger designs "
-              "(transformer, long convolution, JEPA, energy-based, GAN) gave no clear further gain on 10 test "
-              "heads; an ensemble gave a small one plus the uncertainty the decision box uses. Next: all 597 "
+              "the error by a third and the focus error by half on unseen skulls, on a laptop GPU; larger designs "
+              "gave no clear further gain, and an ensemble added the uncertainty the decision box uses. Next: all 597 "
               "TFUScapes test fields at full resolution, a calibrated decision box, more training data, and "
               "hydrophone checks through ex-vivo skulls [3].")
     para(doc, "Code: github.com/myreddyparthiv-code/acoustic-beamforming (no data or weights: licence).",
@@ -485,7 +479,7 @@ def build():
         "[14] Poli M, Massaroli S, Nguyen E, et al. Hyena hierarchy: Towards larger convolutional language models. ICML 2023. arXiv:2302.10866",
         "[15] Gladstone A, Nanduru G, Islam MM, et al. Energy-based transformers are scalable learners and thinkers. arXiv:2507.02092, 2025.",
     ]:
-        para(doc, ref, size=8.5, after=0)
+        para(doc, ref, size=8, after=0)
 
     para(doc, "AI use disclosure. The simulation and training code, the figures and the first draft of this "
               "report were produced with Claude (Anthropic). [Team: state here what you checked, changed and rewrote.]",
