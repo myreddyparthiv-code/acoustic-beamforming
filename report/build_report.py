@@ -232,7 +232,7 @@ def build():
     body(doc, "Transcranial focused ultrasound (tFUS) concentrates sound on a spot a few millimetres wide deep "
               "in the brain without surgery. It is used to ablate tissue for tremor, to open the blood-brain "
               "barrier for drug delivery and, at low intensity, to modulate neural activity, and more than 50 "
-              "clinical trials are under way [10]. The skull is the obstacle. Bone carries sound almost twice "
+              "clinical trials are under way [10]. The skull gets in the way. Bone carries sound almost twice "
               "as fast as soft tissue and its thickness changes from place to place, so the waves from "
               "different parts of a transducer reach the target out of step. The focus moves by millimetres "
               "and loses much of its pressure [1,2]. Both matter clinically. Deep targets such as thalamic "
@@ -243,13 +243,13 @@ def build():
               "solvers found median differences below 10% in focal pressure and 1 mm in position [1], and "
               "against hydrophone measurements through human skulls k-Wave was off by 15% in pressure and "
               "2.7 mm in position on average [3]. But one 3D run takes minutes to hours, which is too slow "
-              "while a clinician is moving a transducer. Deep networks trained on solver output are the "
-              "current answer. Park and colleagues showed a 3D conditional GAN in 3D Slicer [9] at 5 Hz [4]. "
+              "while a clinician is moving a transducer. The usual fix is a deep network trained on solver "
+              "output. Park and colleagues showed a 3D conditional GAN in 3D Slicer [9] at 5 Hz [4]. "
               "TUSNet predicts 2D fields and phase corrections in 21 ms [10]. DeepTFUS, trained on the "
               "public TFUScapes set of 2,483 3D k-Wave simulations through 125 skulls, predicts the full 3D "
-              "field from CT [11]. These networks learn everything from data. They need thousands of "
-              "simulations, give no reason for their answer, and offer no warning when a new head falls "
-              "outside what they have seen.")
+              "field from CT [11]. These networks learn everything from data, so they need thousands of "
+              "simulations, cannot explain an answer, and give no warning when a new head is unlike anything "
+              "they were trained on.")
     body(doc, "Public data make a fair test possible on a student budget: a benchmark skull [1], and TFUScapes "
               "[11] k-Wave fields with fixed person-level splits and released DeepTFUS weights.")
     body(doc, "A phased-array transducer is a spatial filter, and the tools of this course describe it "
@@ -357,7 +357,7 @@ def build():
     body(doc, "A small fully connected network (3 x 256 units), trained on our model of the benchmark skull, "
               "learned each element's skull time shift: on 200 unseen set-ups its delays gave a median 97% "
               "(worst 84%) of the exactly corrected pressure, against 64% (worst 11%) uncorrected. The correction "
-              "is learnable, but here only for our model of one skull.",
+              "is learnable; the catch is that this network only knows our model of one skull.",
          lead="Exp. 2a, Learning the skull correction.")
     body(doc, "We put our model onto the TFUScapes geometry: 2,000 points of each transducer surface act as "
               "in-phase sources with straight-ray skull time shifts and losses from the CT, giving a free-field "
