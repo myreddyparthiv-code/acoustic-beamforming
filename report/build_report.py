@@ -227,60 +227,90 @@ def build():
               "nothing here is a measurement.",
          size=9, italic=True, align=WD_ALIGN_PARAGRAPH.CENTER, after=2)
 
-    # ---- 1. Introduction and background
-    h1(doc, "1. INTRODUCTION AND BACKGROUND")
+    # The section order follows the course's example R21 report (Canvas: BIOE5800_Example_R21_Whale_...):
+    # Specific Aims -> Background and Significance -> Innovation -> Approach -> Discussion.
+    # ---- 1. Specific aims (introduction and hypothesis)
+    h1(doc, "1. SPECIFIC AIMS (Introduction and Hypothesis)")
     body(doc, "Transcranial focused ultrasound (tFUS) concentrates sound on a spot a few millimetres wide deep "
               "in the brain without surgery. It is used to ablate tissue for tremor, to open the blood-brain "
               "barrier for drug delivery and, at low intensity, to modulate neural activity, and more than 50 "
-              "clinical trials are under way [10]. The skull gets in the way. Bone carries sound almost twice "
-              "as fast as soft tissue and its thickness changes from place to place, so the waves from "
-              "different parts of a transducer reach the target out of step. The focus moves by millimetres "
-              "and loses much of its pressure [1,2]. Both matter clinically. Deep targets such as thalamic "
-              "nuclei are only a few millimetres across, so a focus that lands 2 to 3 mm away can treat the "
-              "wrong tissue. And the energy the bone absorbs heats the skull, which caps how much power can "
-              "be sent through it, so every lost fraction of focal pressure costs treatment margin [2].")
-    body(doc, "Full-wave solvers such as k-Wave [8] predict this well. An international benchmark of eleven "
-              "solvers found median differences below 10% in focal pressure and 1 mm in position [1], and "
-              "against hydrophone measurements through human skulls k-Wave was off by 15% in pressure and "
-              "2.7 mm in position on average [3]. But one 3D run takes minutes to hours, which is too slow "
-              "while a clinician is moving a transducer. The usual fix is a deep network trained on solver "
-              "output. Park and colleagues showed a 3D conditional GAN in 3D Slicer [9] at 5 Hz [4]. "
-              "TUSNet predicts 2D fields and phase corrections in 21 ms [10]. DeepTFUS, trained on the "
-              "public TFUScapes set of 2,483 3D k-Wave simulations through 125 skulls, predicts the full 3D "
-              "field from CT [11]. These networks learn everything from data, so they need thousands of "
-              "simulations, cannot explain an answer, and give no warning when a new head is unlike anything "
-              "they were trained on.")
-    body(doc, "Public data make a fair test possible on a student budget: a benchmark skull [1], and TFUScapes "
-              "[11] k-Wave fields with fixed person-level splits and released DeepTFUS weights.")
-    body(doc, "A phased-array transducer is a spatial filter, and the tools of this course describe it "
-              "directly. Each element is delayed so that its wave reaches the target with the others: "
-              "delay-and-sum beamforming [5], the same operation we first built for a four-microphone array, "
-              "run in transmit. A delay is the system z^(-D), an array is a polynomial in z, and the field is a "
-              "linear superposition [6]. O'Neil solved the field of a focused bowl in closed form in 1949 [7]. "
-              "This linear description is fast and transparent, but it treats the skull only as a time shift "
-              "and a loss per element.")
+              "clinical trials are under way [10]. The skull gets in the way: it moves the focus by millimetres "
+              "and takes much of its pressure [1,2].")
+    body(doc, "Full-wave solvers such as k-Wave [8] predict this well but take minutes to hours per run; "
+              "networks trained on their output are fast but opaque (Sec. 2). We propose to close this gap by coupling a linear "
+              "delay-and-sum model, built from the tools of this course, to a 3D network trained on k-Wave that "
+              "learns only the correction to it, and to a decision rule that knows when to hand the case back "
+              "to the solver (Fig. 1).")
+    boxed(doc, "Central hypothesis.",
+          "A linear delay-and-sum model captures how the skull moves and weakens the focus, and a network given "
+          "that model as an input predicts the k-Wave field better than the same network given CT alone. "
+          "Testable predictions: (i) the linear model reproduces a focused bowl and the bone formula agrees with "
+          "k-Wave; (ii) on heads it has never seen, the physics-guided network has lower whole-field and focus "
+          "error than both the linear model and a CT-only twin; and (iii) disagreement among several networks "
+          "flags the heads where the prediction should not be trusted, so a go / re-aim call can be made live.",
+          fill="E8DDF2")
+    body(doc, "Build and validate a 3D delay-and-sum model of a 256-element array focused through a real skull, "
+              "and analyse it with z-plane methods. Success criterion: free-field focus within 0.1 mm of "
+              "O'Neil's solution [7], the bone formula within k-Wave, and the corrected focus within 0.5 mm of "
+              "the target.", lead="Aim 1.")
+    body(doc, "Build the deep-learning decision box: a 3D network that corrects the linear model toward k-Wave, "
+              "tested on heads it has never seen, and a rule that turns its prediction into GO, RE-AIM or UNSURE. "
+              "Success criterion: lower error than the linear model and a CT-only twin on unseen heads, and "
+              "agreement with k-Wave on at least 90% of the GO / RE-AIM calls it makes.", lead="Aim 2.")
+    body(doc, "Show the model's and the network's fields live in 3D Slicer [9], with the transducer and target "
+              "under the operator's control. Success criterion: at least 5 updates per second while the target "
+              "is dragged, matching the offline model.", lead="Aim 3.")
+
+    # ---- 2. Background and significance
+    h1(doc, "2. BACKGROUND AND SIGNIFICANCE")
+    h2(doc, "2.1 The array and the skull as signals and systems")
+    body(doc, "A phased-array transducer is a spatial filter. Each element is delayed so that its wave reaches "
+              "the target with the others: delay-and-sum beamforming [5], the same operation we first built for "
+              "a four-microphone array, run in transmit. A delay is the system z^(-D), an array is a polynomial "
+              "in z, and the field is a linear superposition [6]; O'Neil solved the focused bowl in closed form "
+              "in 1949 [7]. The skull breaks the simple picture. Bone carries sound almost twice as fast as soft "
+              "tissue and its thickness changes from place to place, so waves from different parts of the "
+              "transducer arrive out of step. To first order each element just gets an extra time shift and a "
+              "loss, which keeps the model linear and fast, but refraction, shear waves and layered bone are "
+              "left out.")
+    h2(doc, "2.2 Prior computational work and its limitations")
+    body(doc, "An international benchmark of eleven full-wave solvers found median differences below 10% in focal "
+              "pressure and 1 mm in position [1], and against hydrophone measurements through human skulls k-Wave "
+              "was off by 15% in pressure and 2.7 mm in position on average [3]. But one 3D run takes minutes to "
+              "hours. Park and colleagues ran a 3D conditional GAN in 3D Slicer [9] at 5 Hz [4]; TUSNet predicts "
+              "2D fields and phase corrections in 21 ms [10]; DeepTFUS, trained on the public TFUScapes set of "
+              "2,483 3D k-Wave simulations through 125 skulls, predicts the full 3D field from CT [11]. None of "
+              "them uses the physics it could get for free, and none says when its answer is unreliable.")
+    h2(doc, "2.3 Significance")
+    body(doc, "Deep targets such as thalamic nuclei are only a few millimetres across, so a focus that lands 2 to "
+              "3 mm away can treat the wrong tissue. The energy the bone absorbs heats the skull, which caps how "
+              "much power can be sent through it, so every lost fraction of focal pressure costs treatment "
+              "margin [2]. Public data make a fair test possible on a student budget: a benchmark skull [1], and "
+              "TFUScapes [11] k-Wave fields with fixed person-level splits and released DeepTFUS weights.")
     boxed(doc, "Problem statement.",
           "Clinicians need a skull-aware prediction of where the focus will land, fast enough to use while the "
-          "transducer is being positioned, and a reason to trust it. Full-wave solvers are trustworthy but "
-          "slow. Learned surrogates are fast but opaque and data-hungry. Neither tells the operator when a "
-          "prediction should not be believed.")
-    boxed(doc, "Goal and hypothesis.",
-          "We propose to combine the two. A linear delay-and-sum model gives a fast, explainable first answer, "
-          "and a 3D network trained on k-Wave learns only the correction to it. We hypothesise that (i) the "
-          "linear model reproduces a focused bowl and explains how the skull moves and weakens the focus; (ii) "
-          "given that model as an input, a network predicts the k-Wave field more accurately than the same "
-          "network given CT alone; and (iii) the result can drive a go / re-aim decision shown live in 3D Slicer.",
-          fill="E8DDF2")
+          "transducer is being positioned, and a reason to trust it. Full-wave solvers are trustworthy but slow. "
+          "Learned surrogates are fast but opaque and data-hungry. Neither tells the operator when a prediction "
+          "should not be believed.")
 
-    # ---- 2. Aims and approach overview
-    h1(doc, "2. SPECIFIC AIMS AND APPROACH")
-    body(doc, "Build and validate a 3D delay-and-sum model of a 256-element array focused through a real "
-              "skull, and analyse it with z-plane methods.", lead="Aim 1.")
-    body(doc, "Build the deep-learning decision box: a 3D network that corrects the linear model toward "
-              "k-Wave, tested on heads it has never seen, and a rule that turns its prediction into a decision.",
-         lead="Aim 2.")
-    body(doc, "Show the model's and the network's fields live in 3D Slicer, with the transducer and target "
-              "under the operator's control.", lead="Aim 3.")
+    # ---- 3. Innovation
+    h1(doc, "3. INNOVATION")
+    body(doc, "The network starts at our linear field and learns only the residual, and a CT-only twin with the "
+              "same data and loss measures what that buys.", lead="Physics as an input, not something to relearn.")
+    body(doc, "Five networks vote; when their peaks disagree by more than 2 mm the case goes to k-Wave instead of "
+              "being guessed.", lead="Disagreement that triggers a solver call.")
+    body(doc, "The z-plane view explains grating lobes and delay rounding, so design choices (a spiral layout, a "
+              "10 MHz clock) come with a reason.", lead="A course-level signal model that stays inspectable.")
+    body(doc, "Eleven models on the same splits, loss and metrics as DeepTFUS, with bootstrap intervals and sign "
+              "tests, trained on a laptop GPU.", lead="A fair, open benchmark.")
+
+    # ---- 4. Approach
+    h1(doc, "4. APPROACH")
+    h2(doc, "4.1 Overview, data and rigor")
+    body(doc, "Aim 1 builds the linear model, Aim 2 learns its correction and turns it into a decision, and Aim 3 "
+              "puts both in front of the operator (Fig. 1). Only public data are used (Table 1). Training, "
+              "validation and test heads are different people; results are medians over the test heads with "
+              "95% bootstrap intervals, and paired comparisons use a sign test.")
     para(doc, "Table 1. Datasets and tools.", size=9.5, bold=True, before=2, after=1).paragraph_format.keep_with_next = True
     table(doc, [
         ["Source", "What it contains", "Used for"],
@@ -295,10 +325,9 @@ def build():
            "Blue: the MATLAB model (Aim 1) turns a pose and target into firing delays and a 3D field, checked "
            "in the z-plane. Purple: the decision box (Aim 2). A 3D U-Net trained on public k-Wave simulations "
            "takes the CT and the linear model's field and outputs a corrected field. A rule on five such networks "
-           "turns that into GO, RE-AIM or UNSURE. Green: 3D Slicer (Aim 3) shows the result and sends back a new pose.")
+           "turns that into GO, RE-AIM or UNSURE. Green: 3D Slicer (Aim 3) shows the result and sends back a new pose.", width=6.0)
 
-    # ---- 3. Aim 1
-    h1(doc, "3. AIM 1: A LINEAR MODEL OF FOCUSING THROUGH THE SKULL")
+    h2(doc, "4.2 Aim 1: A linear model of focusing through the skull")
     body(doc, "A spherical bowl (150 mm radius of curvature, 180 mm aperture) carries 256 piston elements "
               "on a sunflower spiral, driven at 500 kHz. The head is the benchmark skull [1] on a 1 mm grid. "
               "For each element a straight ray to the target gives the bone thickness and the angle of "
@@ -342,16 +371,8 @@ def build():
            "Chebyshev weights hold side lobes at -30 dB. (D) Our first 4-microphone array: its arc reaches no "
            "zero, so a 600 Hz interferer at -40 degrees loses only 1.4 dB. From matlab/dsp_zplane_analysis.m.",
            width=5.2)
-    outcome(doc,
-            "The free-field model matches O'Neil within 0.1 mm, the bone formula matches k-Wave, and correction "
-            "returns the focus to within 0.5 mm of the target. Achieved: 0.06 mm, 0.02 / 6 degrees, 0.07 mm.",
-            "The model disagrees with k-Wave on real skulls (refraction, shear waves, layered bone). Partly seen: "
-            "on TFUScapes heads it misses the k-Wave focus by 4.0 mm (median).",
-            "Keep the linear model as an input and let a network learn what it misses (Aim 2). Next steps on "
-            "the physics side: bone density from CT, shear waves, and a whole-skull 3D k-Wave comparison.")
 
-    # ---- 4. Aim 2
-    h1(doc, "4. AIM 2: A PHYSICS-GUIDED DEEP-LEARNING DECISION BOX")
+    h2(doc, "4.3 Aim 2: A physics-guided deep-learning decision box")
     body(doc, "A network that learns everything from data must rediscover wave physics; given our linear "
               "field, it only has to learn the difference to k-Wave.", lead="Rationale.")
     body(doc, "A small fully connected network (3 x 256 units), trained on our model of the benchmark skull, "
@@ -364,13 +385,10 @@ def build():
               "and a \"phase screen\" field. A 3D U-Net [12] (four levels, 1.4 M weights) takes CT, transducer "
               "surface and both linear fields at 96^3 (1.33 mm voxels) and outputs a correction added to the "
               "phase-screen field, so it starts at our model; a twin gets CT and transducer only. Loss and "
-              "metrics are those of DeepTFUS [11]; 60 epochs take 82 min on a laptop RTX 3050; training, "
-              "validation and test heads are different people. With the same inputs, data and loss we also "
-              "tried: an ensemble of five U-Nets; a conditional GAN (a 3D critic the U-Net learns to fool); a "
-              "transformer on a 12^3 grid of convolutional features, also pretrained with JEPA [13] (predicting "
-              "features of hidden blocks, no k-Wave needed); a long-convolution network [14] (grid-wide FFT "
-              "filters, a learned LTI system per channel); and an energy-based transformer [15] (two learned "
-              "gradient steps on a fit score, from the linear field).",
+              "metrics are those of DeepTFUS [11]; 60 epochs take 82 min on a laptop RTX 3050. With the same "
+              "inputs we also tried an ensemble of five U-Nets, a conditional GAN, a transformer on a 12^3 grid "
+              "of convolutional features (also JEPA-pretrained [13]), a long-convolution network [14] (FFT "
+              "filters, a learned LTI system per channel) and an energy-based transformer [15].",
          lead="Exp. 2b, A 3D field network trained on k-Wave.")
     para(doc, "Table 3. 3D field prediction on 10 unseen test simulations (5 skulls): medians, with a 95% bootstrap interval for the error.",
          size=9.5, bold=True, before=2, after=1).paragraph_format.keep_with_next = True
@@ -399,7 +417,7 @@ def build():
     table(doc, rows, [2.5, 1.45, 1.1, 1.3, 1.15], size=8.5)
     figure(doc, FIG / "nn3d_compare.png", "Figure 4. One unseen test head, slice through the k-Wave focus.",
            "CT in grey, pressure (each scaled to its own peak) in colour. Here the CT-only network places the "
-           "peak closer (1.9 against 5.7 mm), though over all 10 heads the physics-guided one is better. Data: [11].", width=6.0)
+           "peak closer (1.9 against 5.7 mm), though over all 10 heads the physics-guided one is better. Data: [11].", width=5.2)
     body(doc, "Given our model as input, the network's whole-field error fell from 0.347 to 0.222 and its focus "
               "error from 3.6 to 1.9 mm, better on all 10 test heads (sign test p = 0.002). It also beat the "
               "pretrained DeepTFUS reproduction on all 10, though that one is scored at 256^3 (0.384 on its "
@@ -416,19 +434,8 @@ def build():
               "real focus error (rank correlation 0.62). k-Wave's peak lies 2 to 19 mm from the geometric focus "
               "on every test head, so no GO call could be tested. Dose and bone hot-spot checks are not included.",
          lead="Exp. 2c, From prediction to decision.")
-    outcome(doc,
-            "On unseen heads the physics-guided network beats both the linear model and the CT-only network on "
-            "whole-field error and focus error. Achieved on 10 test fields: 0.222 vs 0.599 and 0.347; 1.9 vs "
-            "4.0 and 3.6 mm. The decision box agrees with k-Wave on GO / RE-AIM in at least 90% of the cases it "
-            "answers. Reached 19 of 23 (83%), with 7 sent to k-Wave.",
-            "The physics input does not help, or fails on some heads (Fig. 4 shows one), "
-            "or the decision box flags too many cases for k-Wave to be useful. Partly seen: 6 of 10 test "
-            "heads UNSURE, and 83% agreement, below the 90% target.",
-            "All 597 test fields at higher resolution; thresholds set on validation heads; aim at the k-Wave "
-            "focus, not the geometric one; fine-tune on k-Wave runs for heads marked unsure.")
 
-    # ---- 5. Aim 3
-    h1(doc, "5. AIM 3: LIVE GUIDANCE IN 3D SLICER")
+    h2(doc, "4.4 Aim 3: Live guidance in 3D Slicer")
     body(doc, "MATLAB and 3D Slicer exchange three small files (no extension needed): pose, target and "
               "settings one way, a 45 x 45 x 76 pressure grid and focus metrics back (Fig. 5). MATLAB takes 40 to "
               "60 ms and Slicer about 45 ms to draw, about ten updates per second. A switch selects the skull "
@@ -439,26 +446,75 @@ def build():
            "Slice views through the focus, the skull (cut open) and brain, and the 256 elements coloured by "
            "firing delay. The panel holds the pose sliders, the correction switches and the metrics MATLAB returns.",
            width=2.8)
-    outcome(doc,
-            "At least 5 updates per second while the operator drags the target, with the field and metrics "
-            "matching the offline model. Achieved: about 10 per second; switching correction off reproduces "
-            "Table 2.",
-            "Slow or irregular redraws. In automated runs with the window in the background some redraws took "
-            "half a second (about 2 updates per second); the cause was not found.",
-            "Run the decision-box network next to Slicer (49 ms per field on the laptop GPU), "
-            "draw the field at lower resolution while dragging, and profile the redraw on a second machine.")
 
-    # ---- 6. Conclusion
-    h1(doc, "6. CONCLUSION AND FUTURE DIRECTIONS")
-    body(doc, "A linear delay-and-sum model built from course ideas (delays, superposition, pole-zero analysis, "
-              "sampling) explains the two main skull effects, a moved and weakened focus, and undoes the first, "
-              "but alone it is not accurate on real heads. As the input to a 3D network trained on k-Wave it cut "
-              "the error by a third and the focus error by half on unseen skulls, on a laptop GPU; larger designs "
-              "gave no clear further gain, and an ensemble added the uncertainty the decision box uses. Next: all 597 "
-              "TFUScapes test fields at full resolution, a calibrated decision box, more training data, and "
-              "hydrophone checks through ex-vivo skulls [3].")
-    para(doc, "Code: github.com/myreddyparthiv-code/acoustic-beamforming (no data or weights: licence).",
-         align=WD_ALIGN_PARAGRAPH.LEFT)
+    h2(doc, "4.5 Potential problems, early-warning signs and mitigation")
+    para(doc, "Table 4. Success and non-success for each aim, what we observed, and the mitigation.",
+         size=9.5, bold=True, before=2, after=1).paragraph_format.keep_with_next = True
+    table(doc, [
+        ["Aim", "Success looks like (achieved)", "Non-success / early-warning sign (observed)", "Mitigation"],
+        ["1. Linear model",
+         "Matches O'Neil within 0.1 mm, bone formula matches k-Wave, corrected focus within 0.5 mm. "
+         "Achieved: 0.06 mm; 0.02 amplitude and 6 degrees; 0.07 mm.",
+         "Disagrees with k-Wave on real skulls (refraction, shear, layered bone). Seen: 4.0 mm median focus "
+         "miss on TFUScapes heads.",
+         "Keep it as an input and let a network learn what it misses (Aim 2); bone density from CT, shear waves."],
+        ["2. Decision box",
+         "Beats the linear model and CT-only twin; at least 90% agreement with k-Wave. Achieved: 0.222 vs "
+         "0.599 and 0.347; 1.9 vs 4.0 and 3.6 mm.",
+         "Physics input fails on some heads (Fig. 4), or too many UNSURE calls. Seen: 6 of 10 test heads "
+         "UNSURE; 19 of 23 (83%) agreement, below 90%.",
+         "All 597 test fields at higher resolution; thresholds set on validation heads; aim at the k-Wave "
+         "focus; fine-tune on heads marked unsure."],
+        ["3. Live Slicer",
+         "At least 5 updates per second, matching the offline model. Achieved: about 10 per second; "
+         "correction off reproduces Table 2.",
+         "Slow or irregular redraws. Seen: with the window in the background some redraws took half a second "
+         "(about 2 per second); cause not found.",
+         "Run the decision-box network beside Slicer (49 ms per field); lower resolution while dragging; "
+         "profile on a second machine."],
+    ], [1.0, 2.15, 2.15, 2.2], size=8)
+
+    h2(doc, "4.6 Timeline and milestones (2-year follow-on)")
+    body(doc, "Done in this course: Aims 1 to 3 at 96^3 on 10 test fields. Planned: M6, all 597 TFUScapes test "
+              "fields at full resolution (go/no-go: physics-guided error still below CT-only). M12, decision "
+              "thresholds set on validation heads and aimed at the k-Wave focus (go/no-go: at least 90% agreement). "
+              "M18, bone density, shear waves and dose checks added to the linear model. M24, hydrophone checks "
+              "through ex-vivo skulls [3]; code and benchmark released.")
+
+    h2(doc, "4.7 Summary: from predictions to decisions")
+    para(doc, "Table 5. Each prediction of the hypothesis, how it was tested, and the outcome.",
+         size=9.5, bold=True, before=2, after=1).paragraph_format.keep_with_next = True
+    table(doc, [
+        ["Prediction (from hypothesis)", "Test and metric", "Outcome"],
+        ["(i) Linear model reproduces a focused bowl; bone formula agrees with k-Wave",
+         "O'Neil focal size; k-Wave plate test; Table 2", "Supported (18.00 vs 18.06 mm; 0.07 mm corrected focus)"],
+        ["(ii) Physics input beats CT alone on unseen heads",
+         "Relative L2 and focus error, 10 test heads, sign test", "Supported (0.222 vs 0.347; 1.9 vs 3.6 mm; p = 0.002)"],
+        ["(ii) A more complex network adds further",
+         "Same benchmark, 11 models (Table 3)", "Not supported (best 0.217 vs 0.222)"],
+        ["(iii) Network disagreement flags unreliable heads; decision agrees with k-Wave",
+         "Rank correlation of spread vs error; agreement on answered calls", "Partly (0.62; 83%, 7 unsure; GO untested)"],
+        ["(iii) The result can be used live", "Slicer update rate", "Supported (about 10 per second)"],
+    ], [2.7, 2.4, 2.4], size=8)
+
+    # ---- 5. Discussion
+    h1(doc, "5. DISCUSSION")
+    body(doc, "Every architecture given our linear field beat the same U-Net given CT alone, and the best four "
+              "landed within 0.015 of each other, so the physics input mattered more than the network. The "
+              "decision box is the weaker part: it declined 6 of 10 test heads, and its GO call is untested.",
+         lead="Interpreting outcomes.")
+    body(doc, "Everything here is simulation. The 96^3 grid is coarse and the test set is 10 simulations from 5 "
+              "skulls. The linear model uses straight rays and a single benchmark skull and ignores shear waves. "
+              "Dose and bone heating are not checked, which a clinical decision would need.", lead="Limitations.")
+    body(doc, "Running k-Wave for every pose was rejected as too slow. A CT-only network was kept as a baseline, "
+              "not the method, since it has to rediscover wave physics. Larger architectures were tested rather "
+              "than assumed, and gave no clear gain.", lead="Alternative strategies considered.")
+    body(doc, "Code: github.com/myreddyparthiv-code/acoustic-beamforming. TFUScapes is CC BY-NC, so no data or "
+              "trained weights are redistributed; scripts rebuild every table and figure from the public data.",
+         lead="Data and code sharing.")
+    body(doc, "A linear model built from course ideas (delays, superposition, pole-zero analysis, sampling), "
+              "used as the input to a 3D network, cut the error by a third and the focus error by half on "
+              "unseen skulls. Next steps are in the timeline (Sec. 4.6).", lead="Conclusion and future directions.")
 
     # ---- references
     h1(doc, "REFERENCES")
