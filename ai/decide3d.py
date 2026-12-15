@@ -45,10 +45,21 @@ def decide(field, target, ct, tol_mm):
     return ("GO" if off <= tol_mm and not in_bone else "RE-AIM"), off, bool(in_bone)
 
 
+def _ranks(x):
+    """Ranks 0..n-1, with tied values sharing their average rank. Focus errors are voxel-quantised,
+    so ties (e.g. several heads at exactly 0 mm) are common; breaking them arbitrarily inflates the result."""
+    x = np.asarray(x, dtype=float)
+    order = np.argsort(x, kind="mergesort")
+    r = np.empty(len(x)); r[order] = np.arange(len(x))
+    for v in np.unique(x):                      # give every group of equal values the mean of its ranks
+        tie = x == v
+        r[tie] = r[tie].mean()
+    return r
+
+
 def spearman(a, b):
-    """Rank correlation, written out so no extra library is needed (ties are rare here)."""
-    ra, rb = np.argsort(np.argsort(a)), np.argsort(np.argsort(b))
-    return float(np.corrcoef(ra, rb)[0, 1]) if len(a) > 2 else float("nan")
+    """Spearman rank correlation with ties handled, written out so no extra library is needed."""
+    return float(np.corrcoef(_ranks(a), _ranks(b))[0, 1]) if len(a) > 2 else float("nan")
 
 
 def main():

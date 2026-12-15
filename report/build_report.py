@@ -294,7 +294,7 @@ def build():
     body(doc, "Train a 3D network that takes the linear model's field as input and learns the difference to "
               "k-Wave, test it on unseen heads, and turn its prediction into a GO / RE-AIM / UNSURE decision.",
          lead="Aim 2.")
-    body(doc, "Display treatment planning and simulation results live in 3D Slicer.", lead="Aim 3.")
+    body(doc, "Display treatment planning and simulation results live in 3D Slicer (Fig. 1).", lead="Aim 3.")
     para(doc, "Table 1. Datasets and tools.", size=9.5, bold=True, before=2, after=1).paragraph_format.keep_with_next = True
     table(doc, [
         ["Source", "What it contains", "Used for"],
@@ -415,13 +415,14 @@ def build():
     figure(doc, FIG / "nn3d_compare.png", "Figure 4. One unseen test head, slice through the k-Wave focus.",
            "CT in grey, pressure (each scaled to its own peak) in colour. On this head the CT-only network places "
            "its peak closer to the k-Wave focus than the physics-guided network (1.9 vs 5.7 mm); over all 10 test "
-           "heads, the physics-guided network is better. Data: [11].", width=4.8)
+           "heads, the physics-guided network is better. Data: [11].", width=4.4)
     body(doc, "With the linear model as input, the U-Net's whole-field error fell from 0.347 to 0.222 and its "
-              "focus error from 3.6 to 1.9 mm, better on all 10 test fields (sign test p = 0.002). For comparison we included the same network "
+              "median focus error from 3.6 to 1.9 mm (lower on all 10 test fields, sign test p = 0.002, and on 7 of "
+              "10, respectively). For comparison we included the same network "
               "trained without the physics input (CT only) and the published DeepTFUS model with its released "
               "weights; ours beat DeepTFUS on all 10 heads, although DeepTFUS is scored here at 256^3 (it reaches "
               "0.384 on its full 597-field test set). The ensemble of five U-Nets beat a single network on all 10 "
-              "heads but only by 0.005; the transformer and long-convolution networks stayed within its interval "
+              "heads, but only slightly (0.217 vs 0.222); the transformer and long-convolution networks stayed within its interval "
               "with three times as many parameters; and JEPA, whose features partly collapsed, changed little. "
               "The physics input matters much more than the network architecture. The energy-based transformer "
               "was 3.5x slower and worse on 9 of 10 fields (0.248, focus error 4.6 mm), and the GAN was worse on "
@@ -430,14 +431,15 @@ def build():
               "geometric focus) and outside bone; UNSURE, sending the case to k-Wave, if the five networks' peaks "
               "are more than 2 mm apart; and RE-AIM otherwise. Scored against the same rule applied to the k-Wave "
               "field, it was right on 15 of the 19 validation heads it answered (1 UNSURE) and on 4 of 4 test "
-              "heads (6 UNSURE). The networks' spread tracked their real focus error (rank correlation 0.62). On "
+              "heads (6 UNSURE). The networks' spread tracked their real focus error only weakly (rank correlation "
+              "0.47 on the 10 test heads, p = 0.17). On "
               "every test head the k-Wave peak lies 2 to 19 mm from the geometric focus, so no GO call could be "
               "tested. Dose and bone hot-spot checks are not included.",
          lead="Exp. 2c, From prediction to decision.")
     outcome(doc,
             "The physics-guided network beats both the linear model and the CT-only network on unseen heads. "
-            "Achieved on all 10 test fields: whole-field error 0.222 vs 0.599 and 0.347; focus error 1.9 vs 4.0 "
-            "and 3.6 mm. The decision box agrees with k-Wave on at least 90% of the GO / RE-AIM calls it makes. "
+            "Achieved: whole-field error 0.222 vs 0.599 and 0.347 (lower on all 10 test fields); median focus "
+            "error 1.9 vs 4.0 and 3.6 mm. The decision box agrees with k-Wave on at least 90% of the GO / RE-AIM calls it makes. "
             "Reached 19 of 23 (83%), with 7 heads sent to k-Wave.",
             "The physics input does not help, fails on some heads (Fig. 4 shows one), or the box flags so many "
             "cases UNSURE that it is not useful. Partly seen: 6 of 10 test heads UNSURE, and 83% agreement "
@@ -457,7 +459,7 @@ def build():
     figure(doc, FIG / "slicer_live.png", "Figure 5. Live view in 3D Slicer (Aim 3).",
            "Slice views through the focus, the cut-open skull and brain, and the 256 elements coloured by firing "
            "delay. The panel holds the pose sliders, the correction switches and the focus metrics sent from "
-           "MATLAB to Slicer.", width=2.8)
+           "MATLAB to Slicer.", width=2.4)
     outcome(doc,
             "At least 5 updates per second while the user drags the target, with the field and metrics matching "
             "the offline model. Achieved: about 10 per second; turning the correction off reproduces Table 2.",
@@ -471,8 +473,8 @@ def build():
     body(doc, "A simple delay-and-sum model, built on concepts from class (FIR filters, superposition, poles and "
               "zeros, sampling), explains the two main skull effects: a weaker and shifted focus. On its own, "
               "however, it is not accurate on real skull geometries. Used as the input to a 3D network trained to "
-              "reproduce k-Wave, it cut the whole-field error by about a third and the focus error by about half "
-              "on unseen heads, on a laptop GPU. Larger and different architectures did not significantly improve "
+              "reproduce k-Wave, it cut the whole-field error by about a third and the median focus error by about "
+              "half on unseen heads, compared with the same network given CT alone, on a laptop GPU. Larger and different architectures did not significantly improve "
               "on this, and averaging five networks reduced the error slightly and gave an uncertainty estimate "
               "that the decision box uses. Future work: (1) evaluate on all 597 TFUScapes test fields at full "
               "resolution, and (2) compare against hydrophone measurements through ex-vivo human skulls [3]. "
@@ -499,10 +501,10 @@ def build():
     ]:
         para(doc, ref, size=8, after=0)
 
-    para(doc, "AI use disclosure. The simulation and training code, the figures and the first draft of this "
-              "report were generated using Claude (Anthropic). The team rewrote the introduction, problem statement "
-              "and hypotheses; Claude then corrected typos and checked every fact and number against the results. "
-              "[Team: add anything else you checked or changed.]",
+    para(doc, "AI use disclosure. The code, figures and first draft were generated with Claude (Anthropic). The team "
+              "rewrote the introduction, problem statement and hypotheses, and Claude corrected typos and checked "
+              "every fact and number against the results. All three team members reviewed the final report and "
+              "take responsibility for it.",
          size=8.5, italic=True, before=3, after=0)
 
     doc.save(str(OUT))
