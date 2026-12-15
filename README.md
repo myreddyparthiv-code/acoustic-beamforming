@@ -261,3 +261,17 @@ Am.* 152, 1003 (2022). The meshes are in
 [ucl-bug/transcranial-ultrasound-benchmarks](https://github.com/ucl-bug/transcranial-ultrasound-benchmarks)
 (LGPL v3, Bradley Treeby, UCL). `matlab/data/head_model.mat` is derived from
 them; see [`matlab/data/README.md`](matlab/data/README.md).
+
+## License
+
+The code in this repository is released under the [MIT License](LICENSE).
+
+Two kinds of material are not ours and keep their own licences:
+
+- `matlab/data/head_model.mat` is derived from the Aubry et al. benchmark skull
+  meshes, which are LGPL v3 (see "Skull data" above).
+- Results and figures computed from the TFUScapes dataset (for example
+  `figures/nn3d_compare.png` and the tables in `ai/results3d/`) follow the
+  dataset's non-commercial licence. The dataset itself and any weights trained
+  on it are not included; `ai/download_external.py` fetches the data from its
+  source.
