@@ -230,7 +230,7 @@ def build():
               "Deep-Learning Decision Box and Live Guidance in 3D Slicer",
          size=13, bold=True, color=BLUE, align=WD_ALIGN_PARAGRAPH.CENTER, after=1.5)
     para(doc, "BIOE 5800 Signals and Systems for Biomedical Engineers, Northeastern University. R21-style "
-              "project report. Team: Parthiv Myreddy, [add teammate names]. All results are from simulation; "
+              "project report. Team: Parthiv Myreddy, Vedant Vinayak Banke, Bhoomika Somasheka. All results are from simulation; "
               "nothing here is a measurement.",
          size=9, italic=True, align=WD_ALIGN_PARAGRAPH.CENTER, after=2)
 
@@ -238,45 +238,53 @@ def build():
     # sentences corrected. Section order: Introduction -> Aims -> Aim 1-3 -> Conclusion.
     # ---- 1. Introduction and background
     h1(doc, "1. INTRODUCTION AND BACKGROUND")
-    body(doc, "Transcranial focused ultrasound (tFUS) can be used to ablate brain tissue to treat tremor, to open "
-              "the blood-brain barrier so drugs can pass through, and to modulate neural activity at lower "
-              "intensities. More than 50 clinical trials of tFUS are currently being pursued [10]. One challenge "
-              "is that the beam must be focused on a very small region (a few mm in diameter) deep in the brain, "
-              "because some target structures (e.g., thalamic nuclei) are small. If the focus lands several mm "
-              "away from the target, the wrong tissue may be treated [1,2]. The skull also absorbs energy and "
-              "heats up, and there is a limit on the power that can be applied to avoid overheating it, so the "
-              "pressure lost as the beam passes through bone of varying thickness hurts the efficacy of tFUS [2].")
-    body(doc, "Computational wave modeling tools like k-Wave [8] predict the pressure field of an ultrasound "
-              "transducer accurately: an international comparison of 11 solvers found median differences below "
-              "10% in focal pressure and 1 mm in position [1], and against hydrophone measurements through human "
-              "skulls k-Wave differed by 15% in pressure and 2.7 mm in position on average [3]. However, a single "
-              "3D k-Wave simulation can take minutes to hours. Deep-learning models are much faster: TUSNet "
-              "predicts 2D ultrasound fields and phase corrections in 21 ms [10], and Park et al. ran a "
-              "conditional GAN in 3D Slicer [9] at 5 Hz [4]. These models have limitations: they are typically "
-              "trained on thousands of simulations [11], they cannot explain their answers, and they are bad at "
-              "extrapolating outside their training data (the model has no sense of how unusual a new patient's "
-              "head is).")
-    body(doc, "Thanks to public data (the Aubry et al. benchmark skull [1], the TFUScapes k-Wave fields and the "
-              "released DeepTFUS weights [11]) we can pose a simple question on a small budget: can a network that starts from a linear physics model beat DeepTFUS and a CT-only "
-              "network on heads it has never seen?")
-    body(doc, "In this project, a delay-and-sum based, skull-aware model of tFUS is proposed and validated. "
-              "Delay-and-sum beamforming is a standard technique for phased-array transducers [5] and acts as a "
-              "spatial filter: each element is delayed so its wave reaches the target with the others. A delay is "
-              "the system z^(-D), the array is a polynomial in z, and the field is a linear superposition of the "
-              "elements' fields [6]. O'Neil gave a closed-form solution for the field of a focused bowl in 1949 "
-              "[7]. In our linear, skull-aware model, we use the properties of the skull to modify the delay and "
-              "amplitude loss of each element.")
+    # Team's own introduction (DSP_report.pdf, 2026-12-15), with typos, an uncited claim and broken sentences fixed.
+    body(doc, "Transcranial focused ultrasound (tFUS) is a way to send sound waves through the intact skull and "
+              "focus them on a small spot deep in the brain. It is non-invasive, so it does not need any surgery. "
+              "The sound is created by a curved transducer, shaped like a bowl, that carries many small elements. "
+              "Each element sends out its own wave, and the waves are timed to meet at one point. The main purpose "
+              "of the device is to deliver energy to a precise place in the brain. At high power it can destroy a "
+              "small piece of tissue, for example to treat tremor. It can also open the blood-brain barrier for a "
+              "short time so that drugs can pass, and at lower intensities it can change how neurons fire. More "
+              "than fifty clinical trials of tFUS are in progress [10], and navigation systems are being built to "
+              "show doctors where the focus will land [4]. The targets are small (thalamic nuclei are only a few "
+              "millimetres across), so a focus that lands a few millimetres away can treat the wrong tissue [1,2].")
+    body(doc, "The firing time of each element is set by beamforming. In delay-and-sum beamforming [5], each "
+              "element is delayed so that all the waves reach the target at the same time and add up, which makes "
+              "the array act as a spatial filter. A delay of D samples is the system z^(-D), so a row of elements "
+              "is a polynomial in z, which is an FIR filter [6]. Because the system is linear, the total field is "
+              "the sum of the fields of the single elements. O'Neil gave an exact formula for the field of a "
+              "focused bowl in 1949 [7]. The skull is a problem for this method. Bone changes the speed of sound, "
+              "bends the beam and absorbs part of the energy as heat. Because the heating of bone must be kept "
+              "within a safe limit, the power cannot simply be raised to make up for the loss, so the shape and "
+              "thickness of the skull directly affect the treatment [2]. Beamforming can help, because the delay "
+              "of each element can be changed to account for the bone it passes through, but to change the delays "
+              "correctly we need to predict where the focus will land.")
+    body(doc, "Computer simulation can do this. A comparison of 11 simulation tools found median differences of "
+              "less than 10% in focal pressure and less than 1 mm in focus position [1]. In tests with real human "
+              "skulls, k-Wave [8] differed from hydrophone measurements by 15% in pressure and 2.7 mm in focus "
+              "position on average [3]. The problem is time, because one 3D k-Wave simulation can take minutes to "
+              "hours. Deep learning is much faster: TUSNet computes 2D pressure fields and phase corrections in "
+              "21 ms [10], and Park et al. ran a 3D conditional GAN inside 3D Slicer [9] at 5 Hz [4]. These "
+              "networks have limits. They are usually trained on thousands of simulations [11], they cannot "
+              "explain their answers, and they give no warning when a new patient's head is very different from "
+              "the heads they were trained on. A delay-and-sum model is fast, so we use it as the starting point. "
+              "Public data let us test this idea on a small budget: the benchmark skull of Aubry et al. [1], the "
+              "TFUScapes dataset of k-Wave fields and the released DeepTFUS weights [11]. Our question is whether "
+              "a network that starts from the linear model can beat DeepTFUS and a CT-only network on heads it "
+              "has never seen.")
     boxed(doc, "Problem statement.",
-          "Clinicians need a skull-aware prediction of where the focus will land, fast enough to use while the "
-          "transducer is being positioned, and a reason to trust it. Full-wave solvers are trustworthy but slow. "
-          "Learned surrogates are fast but opaque and data-hungry. Neither tells the operator when a prediction "
-          "should not be believed.")
+          "Doctors need a prediction of where the focus will land that accounts for the skull, is fast enough to "
+          "use while the transducer is being placed, and comes with a reason to trust it. Full-wave solvers can "
+          "be trusted but are slow. Learned models are fast, but they are hard to explain and need a lot of data. "
+          "Neither tells the operator when a prediction should not be believed.")
     boxed(doc, "Goals and hypotheses.",
-          "We combine the two: a linear delay-and-sum model gives a fast, explainable first answer, and a 3D "
-          "network trained on k-Wave learns only the correction to it. We hypothesise that (i) the linear model "
-          "reproduces a focused bowl and explains how the skull moves and weakens the focus; (ii) given that "
-          "model as an input, a network predicts the k-Wave field more accurately than the same network given "
-          "CT alone; and (iii) the result can drive a go / re-aim decision shown live in 3D Slicer.",
+          "We combine the two approaches. A linear delay-and-sum model gives a fast first answer that can be "
+          "explained, and a 3D network trained on k-Wave learns only the correction to it. We have three "
+          "hypotheses: (i) the linear model reproduces a focused bowl and explains how the skull shifts and "
+          "weakens the focus; (ii) a network that is given this model as an input predicts the k-Wave field more "
+          "accurately than the same network given the CT alone; and (iii) the result can drive a decision to go "
+          "ahead or to re-aim the transducer, shown live in 3D Slicer.",
           fill="E8DDF2")
 
     # ---- 2. Aims
@@ -492,7 +500,9 @@ def build():
         para(doc, ref, size=8, after=0)
 
     para(doc, "AI use disclosure. The simulation and training code, the figures and the first draft of this "
-              "report were generated using Claude (Anthropic). [Team: state what was checked, modified and synthesised.]",
+              "report were generated using Claude (Anthropic). The team rewrote the introduction, problem statement "
+              "and hypotheses; Claude then corrected typos and checked every fact and number against the results. "
+              "[Team: add anything else you checked or changed.]",
          size=8.5, italic=True, before=3, after=0)
 
     doc.save(str(OUT))
