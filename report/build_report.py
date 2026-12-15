@@ -230,7 +230,7 @@ def build():
               "Deep-Learning Decision Box and Live Guidance in 3D Slicer",
          size=13, bold=True, color=BLUE, align=WD_ALIGN_PARAGRAPH.CENTER, after=1.5)
     para(doc, "BIOE 5800 Signals and Systems for Biomedical Engineers, Northeastern University. R21-style "
-              "project report. Team: Parthiv Myreddy, Vedant Vinayak Banke, Bhoomika Somasheka. All results are from simulation; "
+              "project report. Team: Parthiv Myreddy, Vedant Vinayak Banke, Bhoomika Somashekar. All results are from simulation; "
               "nothing here is a measurement.",
          size=9, italic=True, align=WD_ALIGN_PARAGRAPH.CENTER, after=2)
 
@@ -298,13 +298,13 @@ def build():
     para(doc, "Table 1. Datasets and tools.", size=9.5, bold=True, before=2, after=1).paragraph_format.keep_with_next = True
     table(doc, [
         ["Source", "What it contains", "Used for"],
-        ["Aubry et al. benchmark skull [1] (public)", "Inner and outer skull surfaces, bone properties", "Aim 1 head model, Aim 3 demo"],
-        ["TFUScapes [11] (Hugging Face, CC BY-NC)", "2,483 3D k-Wave fields, 500 kHz bowl, 125 skulls, 256^3 at 0.5 mm",
-         "Aim 2: training 255 sims (85 skulls), validation 20 (10), test 10 (5)"],
+        ["Aubry et al. benchmark skull [1] (public)", "Skull surfaces, bone properties", "Aim 1 head model, Aim 3 demo"],
+        ["TFUScapes [11] (Hugging Face, CC BY-NC)", "2,483 3D k-Wave fields: 500 kHz bowl, 125 skulls, 256^3 at 0.5 mm",
+         "Aim 2: train 255 sims (85 skulls), val 20 (10), test 10 (5)"],
         ["DeepTFUS reproduction (public weights)", "Pretrained 3D network, 3.4 M weights", "Aim 2 comparison"],
         ["k-Wave 1.4.1 [8]", "Full-wave acoustic solver", "Aim 1 check of the bone formula"],
         ["MATLAB, PyTorch, 3D Slicer 5.12 [9]", "Model, network training, display", "All aims"],
-    ], [2.4, 2.5, 2.6], size=8.5)
+    ], [2.45, 2.75, 2.3], size=8)
     figure(doc, fig1, "Figure 1. Project schematic.",
            "Blue: the MATLAB model (Aim 1) turns a pose and target into firing delays and a 3D field, checked "
            "in the z-plane. Purple: the decision box (Aim 2). A 3D U-Net trained on public k-Wave simulations "
@@ -340,7 +340,7 @@ def build():
     figure(doc, FIG / "fus3d_field.png", "Figure 2. Pressure field through the skull for the two firing strategies (Aim 1).",
            "(A) Standard focusing law. (B) With the skull correction. Three slices through the target and a 3D "
            "view of the elements are shown. Colour is pressure in dB relative to the corrected peak; a cross "
-           "marks the target, a star the focus, and white lines the bone surfaces.", width=3.8)
+           "marks the target, a star the focus, and white lines the bone surfaces.", width=3.5)
     para(doc, "Table 2. Focus metrics (1 mm grid; pressures scaled to 1 MPa at the focus in water).",
          size=9.5, bold=True, before=2, after=1).paragraph_format.keep_with_next = True
     table(doc, [
@@ -355,7 +355,7 @@ def build():
            "lambda/2. (B) At 2 lambda the arc wraps four times, so the main lobe repeats (grating lobes). (C) "
            "Chebyshev weights hold the side lobes at -30 dB. (D) Our first 4-microphone mini-project: its "
            "polynomial has no zeros on the arc, so a 600 Hz tone at -40 degrees drops only 1.4 dB. From "
-           "matlab/dsp_zplane_analysis.m.", width=4.7)
+           "matlab/dsp_zplane_analysis.m.", width=4.3)
     outcome(doc,
             "Free-field focus within 0.1 mm of O'Neil, bone formula in agreement with k-Wave, and corrected focus "
             "within 0.5 mm of the target. Achieved: 0.06 mm; 0.02 in amplitude and 6 degrees in phase; 0.07 mm.",
@@ -382,10 +382,9 @@ def build():
               "correction that is added to the phase-screen field; a twin network gets only the CT and "
               "transducer. Loss and metrics are the same as DeepTFUS [11]. On a laptop RTX 3050, 60 epochs take "
               "82 minutes. Training, validation and test sets are different people. With the same inputs, data "
-              "and loss we also tried: an ensemble of five U-Nets; a conditional GAN (a 3D critic that the U-Net "
-              "learns to fool); a transformer on a 12^3 grid of convolutional features, with and without JEPA "
-              "pretraining [13]; a long-convolution network [14]; and an energy-based transformer [15] (two "
-              "learned gradient steps on a fit score, starting from the linear field).",
+              "and loss we also tried: an ensemble of five U-Nets; a conditional GAN; a transformer on a 12^3 grid "
+              "of convolutional features, with and without JEPA pretraining [13]; a long-convolution network [14]; "
+              "and an energy-based transformer [15].",
          lead="Exp. 2b, A 3D field network trained on k-Wave.")
     para(doc, "Table 3. Results on 10 test simulations (5 skulls) not seen during training: medians, with a 95% bootstrap interval for the error.",
          size=9.5, bold=True, before=2, after=1).paragraph_format.keep_with_next = True
@@ -468,17 +467,26 @@ def build():
             "Run the decision-box network alongside Slicer (about 49 ms per field on the laptop GPU), preview at "
             "lower resolution while dragging, and profile the redraw.")
 
-    # ---- 6. Conclusion
-    h1(doc, "6. CONCLUSION AND FUTURE DIRECTIONS")
+    # ---- 6. Innovation (team's section from DSP_report (2).docx, with two factual errors fixed:
+    # k-Wave is the training target, not an input; results are shown in 3D Slicer, not k-Wave)
+    h1(doc, "6. INNOVATION AND NOVELTY")
+    body(doc, "This project predicts, in a short time, where focused ultrasound will land after passing through "
+              "the skull, and flags when that prediction is unreliable. A 3D network starts from a physics-based delay-and-sum field (plus the CT) and learns only the "
+              "difference to k-Wave, and this beat the same network given CT alone. Five networks then label each "
+              "prediction GO, RE-AIM or UNSURE, and UNSURE cases go to a full k-Wave simulation. The result is "
+              "shown live in 3D Slicer, and the FIR and z-plane analysis explains the beam patterns, nulls and "
+              "grating lobes. The novelty is joining physics-based modelling, deep learning and decision making.")
+
+    # ---- 7. Conclusion
+    h1(doc, "7. CONCLUSION AND FUTURE DIRECTIONS")
     body(doc, "A simple delay-and-sum model, built on concepts from class (FIR filters, superposition, poles and "
-              "zeros, sampling), explains the two main skull effects: a weaker and shifted focus. On its own, "
-              "however, it is not accurate on real skull geometries. Used as the input to a 3D network trained to "
-              "reproduce k-Wave, it cut the whole-field error by about a third and the median focus error by about "
-              "half on unseen heads, compared with the same network given CT alone, on a laptop GPU. Larger and different architectures did not significantly improve "
-              "on this, and averaging five networks reduced the error slightly and gave an uncertainty estimate "
-              "that the decision box uses. Future work: (1) evaluate on all 597 TFUScapes test fields at full "
-              "resolution, and (2) compare against hydrophone measurements through ex-vivo human skulls [3]. "
-              "Code: github.com/myreddyparthiv-code/acoustic-beamforming (no data or weights: licence).")
+              "zeros, sampling), explains the two main skull effects, a weaker and shifted focus, but on its own it "
+              "is not accurate on real skulls. As the input to a 3D network it cut the whole-field error by about a "
+              "third and the median focus error by about half compared with CT alone, on a laptop GPU. Larger "
+              "architectures did not clearly help, and averaging five networks gave the uncertainty estimate the "
+              "decision box uses. Future work: evaluate all 597 TFUScapes test fields at full resolution, and "
+              "compare against hydrophone measurements through ex-vivo human skulls [3]. Code: "
+              "github.com/myreddyparthiv-code/acoustic-beamforming (no data or weights: licence).")
 
     # ---- references
     h1(doc, "REFERENCES")
